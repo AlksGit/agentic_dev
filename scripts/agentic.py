@@ -1,0 +1,266 @@
+"""agentic command line: task index, task checks, next task id.
+
+Usage:
+  agentic index            regenerate <tasks_dir>/INDEX.md
+  agentic check [ID ...]   check tasks against the Definition of Ready (all tasks if no id)
+  agentic next-id          print the next free task id
+Python standard library only.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+STATES = ("backlog", "ready", "in-progress", "review", "blocked", "done")
+AC_RE = re.compile(r"^- \[(?P<done>[ xX])\] (?P<id>AC\d+) — (?P<text>.+?) · vérif : "
+                   r"(?P<method>auto|mesure|humain)(?P<detail>.*)$")
+SECTIONS = ("Contexte", "Critères d'acceptation", "Hors périmètre", "Livré")
+ID_RE = re.compile(r"^TASK-\d{3,}$")
+QUEUE_RE = re.compile(r"^## (?P<id>[DVE]\d+) · (?P<question>.+)$")
+
+
+class Task:
+    def __init__(self, path, meta, sections):
+        self.path, self.meta, self.sections = path, meta, sections
+        self.id = meta.get("id", "")
+        self.state = meta.get("state", "")
+        self.title = meta.get("title", "")
+        self.depends_on = as_list(meta.get("depends_on"))
+        self.blocked_on = as_list(meta.get("blocked_on"))
+        self.criteria = [m.groupdict() for m in
+                         (AC_RE.match(l.strip()) for l in sections.get("Critères d'acceptation", "").splitlines())
+                         if m]
+        self.bad_ac_lines = [l.strip() for l in sections.get("Critères d'acceptation", "").splitlines()
+                             if l.strip().startswith("- [") and not AC_RE.match(l.strip())]
+
+
+def as_list(value):
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    value = value.strip()
+    if value.startswith("[") and value.endswith("]"):
+        value = value[1:-1]
+    return [v.strip() for v in value.split(",") if v.strip()]
+
+
+def parse_task(path):
+    with open(path, encoding="utf-8") as f:
+        text = f.read().replace("\r\n", "\n")
+    meta, body = {}, text
+    m = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, re.S)
+    if m:
+        for line in m.group(1).splitlines():
+            if ":" in line:
+                k, v = line.split(":", 1)
+                meta[k.strip()] = v.strip()
+        body = m.group(2)
+    sections, current = {}, None
+    for line in body.splitlines():
+        h = re.match(r"^## (.+?)\s*$", line)
+        if h:
+            current = h.group(1)
+            sections[current] = ""
+        elif current:
+            sections[current] += line + "\n"
+    return Task(path, meta, sections)
+
+
+def parse_queue(path):
+    entries = {}
+    if not os.path.exists(path):
+        return entries
+    current = None
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            h = QUEUE_RE.match(line.strip())
+            if h:
+                current = h.group("id")
+                entries[current] = {"question": h.group("question"), "answer": "", "unblocks": ""}
+            elif current:
+                s = line.strip()
+                if s.startswith("- réponse :"):
+                    entries[current]["answer"] = s[len("- réponse :"):].strip()
+                elif s.startswith("- débloque :"):
+                    entries[current]["unblocks"] = s[len("- débloque :"):].strip()
+    return entries
+
+
+def project_root():
+    root = os.environ.get("CLAUDE_PROJECT_DIR")
+    if root:
+        return root
+    try:
+        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=10)
+        if out.returncode == 0 and out.stdout.strip():
+            return out.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return os.getcwd()
+
+
+def load_config(root):
+    path = os.path.join(root, ".claude", "agentic.json")
+    if not os.path.exists(path):
+        raise SystemExit(f"agentic: {path} is missing. Run /agentic:init in this project.")
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def load_tasks(tasks_dir):
+    tasks = []
+    for sub in ("", "done"):
+        d = os.path.join(tasks_dir, sub)
+        if not os.path.isdir(d):
+            continue
+        for name in sorted(os.listdir(d)):
+            if name.startswith("TASK-") and name.endswith(".md"):
+                tasks.append(parse_task(os.path.join(d, name)))
+    return tasks
+
+
+def check_task(task, all_ids, queue):
+    """Return the list of Definition of Ready errors for one task."""
+    errors = []
+    if not ID_RE.match(task.id):
+        errors.append(f"id '{task.id}' is not TASK-NNN")
+    elif not os.path.basename(task.path).startswith(task.id + "-"):
+        errors.append(f"file name should start with '{task.id}-'")
+    if not task.title:
+        errors.append("title is empty")
+    if task.state not in STATES:
+        errors.append(f"state '{task.state}' is not one of {', '.join(STATES)}")
+    for s in SECTIONS:
+        if s not in task.sections:
+            errors.append(f"section '## {s}' is missing")
+    if not task.sections.get("Contexte", "").strip():
+        errors.append("Contexte is empty")
+    if not task.sections.get("Hors périmètre", "").strip():
+        errors.append("Hors périmètre is empty: write what the task does not do")
+    if not task.criteria:
+        errors.append("no acceptance criterion in the expected form "
+                      "'- [ ] AC1 — <texte> · vérif : auto|mesure|humain (...)'")
+    for line in task.bad_ac_lines:
+        errors.append(f"criterion not in the expected form: {line}")
+    seen = set()
+    for ac in task.criteria:
+        if ac["id"] in seen:
+            errors.append(f"{ac['id']} appears twice")
+        seen.add(ac["id"])
+        detail = ac["detail"].strip()
+        if ac["method"] in ("auto", "mesure") and "`" not in detail:
+            errors.append(f"{ac['id']}: method {ac['method']} needs the exact command in backticks")
+        if ac["method"] == "humain" and not detail:
+            errors.append(f"{ac['id']}: method humain needs what to observe, in parentheses")
+    for dep in task.depends_on:
+        if dep not in all_ids:
+            errors.append(f"depends_on: {dep} does not exist")
+        if dep == task.id:
+            errors.append("depends_on: a task cannot depend on itself")
+    for q in task.blocked_on:
+        if q not in queue:
+            errors.append(f"blocked_on: {q} is not in QUEUE.md")
+    if task.state == "blocked" and not task.blocked_on:
+        errors.append("state is blocked but blocked_on is empty")
+    return errors
+
+
+def find_cycles(tasks):
+    graph = {t.id: t.depends_on for t in tasks}
+    cycles, state = [], {}
+
+    def visit(node, stack):
+        state[node] = 1
+        for nxt in graph.get(node, []):
+            if state.get(nxt) == 1:
+                cycles.append(stack[stack.index(nxt):] + [nxt] if nxt in stack else [node, nxt])
+            elif nxt in graph and not state.get(nxt):
+                visit(nxt, stack + [nxt])
+        state[node] = 2
+
+    for n in graph:
+        if not state.get(n):
+            visit(n, [n])
+    return cycles
+
+
+def next_id(tasks):
+    nums = [int(t.id.split("-")[1]) for t in tasks if ID_RE.match(t.id)]
+    return f"TASK-{(max(nums) + 1 if nums else 1):03d}"
+
+
+def render_index(tasks, queue):
+    by_id = {t.id: t for t in tasks}
+    pending = {k: v for k, v in queue.items() if not v["answer"]}
+    lines = ["# Tâches", "", "Généré par `agentic index`. Ne pas éditer à la main.", ""]
+    done = sum(1 for t in tasks if t.state == "done")
+    lines.append(f"{len(tasks)} tâches · {done} livrées · {len(pending)} questions en attente "
+                 f"dans [QUEUE.md](QUEUE.md)")
+    labels = {"in-progress": "En cours", "review": "En revue", "blocked": "Bloquées",
+              "ready": "Prêtes", "backlog": "Backlog", "done": "Livrées"}
+    for state in ("in-progress", "review", "blocked", "ready", "backlog", "done"):
+        group = [t for t in tasks if t.state == state]
+        if not group:
+            continue
+        lines += ["", f"## {labels[state]} ({len(group)})", "",
+                  "| Tâche | Titre | Dépend de | Attend | Critères |", "|---|---|---|---|---|"]
+        for t in group:
+            waits = [d for d in t.depends_on if by_id.get(d) and by_id[d].state != "done"]
+            waits += [q for q in t.blocked_on if q in pending]
+            ticked = sum(1 for a in t.criteria if a["done"] in "xX")
+            rel = os.path.relpath(t.path, os.path.dirname(os.path.dirname(t.path))
+                                  if state == "done" else os.path.dirname(t.path)).replace("\\", "/")
+            lines.append(f"| [{t.id}]({rel}) | {t.title} | {', '.join(t.depends_on) or '—'} | "
+                         f"{', '.join(waits) or '—'} | {ticked}/{len(t.criteria)} |")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    root = project_root()
+    cfg = load_config(root)
+    tasks_dir = os.path.join(root, cfg.get("tasks_dir", "tasks"))
+    tasks = load_tasks(tasks_dir)
+    queue = parse_queue(os.path.join(tasks_dir, "QUEUE.md"))
+    cmd = argv[0]
+    if cmd == "next-id":
+        print(next_id(tasks))
+        return 0
+    if cmd == "index":
+        os.makedirs(tasks_dir, exist_ok=True)
+        with open(os.path.join(tasks_dir, "INDEX.md"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(render_index(tasks, queue))
+        print(f"INDEX.md: {len(tasks)} tâches")
+        return 0
+    if cmd == "check":
+        ids = {t.id for t in tasks}
+        dup = sorted({t.id for t in tasks if [u.id for u in tasks].count(t.id) > 1})
+        wanted = [t for t in tasks if not argv[1:] or t.id in argv[1:]]
+        missing = [i for i in argv[1:] if i not in ids]
+        failed = 0
+        for i in missing:
+            print(f"{i}: no such task")
+            failed += 1
+        for t in wanted:
+            errors = check_task(t, ids, queue)
+            if t.id in dup:
+                errors.append(f"id {t.id} is used by more than one file")
+            for e in errors:
+                print(f"{t.id or t.path}: {e}")
+            failed += bool(errors)
+        for cycle in find_cycles(tasks):
+            print(f"dependency cycle: {' -> '.join(cycle)}")
+            failed += 1
+        if not failed:
+            print(f"OK: {len(wanted)} tâche(s) conformes")
+        return 1 if failed else 0
+    print(f"agentic: unknown command '{cmd}'. See: agentic help", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
