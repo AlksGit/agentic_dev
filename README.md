@@ -5,7 +5,8 @@ avec critères d'acceptation, un dev qui code sur sa branche, une revue indépen
 de décisions qui regroupe tout ce qui t'attend, un runner qui enchaîne les tâches prêtes, et des
 hooks qui empêchent le git destructif.
 
-État : **en construction**. Disponible : le hook `guard_git` et `/agentic:help`. Le reste est
+État : **en construction**. Disponible : le hook `guard_git`, `/agentic:help`, `/agentic:pm` et la commande
+`agentic` (`index`, `check`, `next-id`). Le reste est
 décrit dans [docs/design/](docs/design/README.md).
 
 ## Installer dans un projet

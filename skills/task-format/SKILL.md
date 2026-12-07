@@ -1,0 +1,108 @@
+---
+name: task-format
+description: Reference for the agentic task files, task states, Definition of Ready and Done, acceptance-criteria rules, the decision queue and the decisions log. Load it before writing, checking, reviewing or closing a task.
+user-invocable: false
+---
+
+# Task format
+
+Parameters come from `.claude/agentic.json` in the project: `tasks_dir`, `decisions_log`,
+`check_command`. Task files are written in French; front-matter keys stay as below because
+`agentic index` and `agentic check` parse them.
+
+## Task file
+
+`<tasks_dir>/TASK-<NNN>-<slug>.md`, id from `agentic next-id`. Delivered tasks move to
+`<tasks_dir>/done/`. Never edit `INDEX.md`: `agentic index` writes it.
+
+```markdown
+---
+id: TASK-014
+title: Exporter une session en CSV
+state: backlog
+depends_on: [TASK-011]
+blocked_on: []
+branch:
+---
+## Contexte
+Pourquoi, en trois lignes. Pourquoi chaque dépendance. Décision d'origine s'il y en a une.
+
+## Critères d'acceptation
+- [ ] AC1 — 10 000 lignes exportées en moins de 2 s · vérif : auto (`pytest -k large`)
+- [ ] AC2 — le fichier s'ouvre avec les accents dans un tableur · vérif : mesure (`pytest -k utf8`, 0 caractère altéré)
+- [ ] AC3 — le bouton est dans le menu Session · vérif : humain (ouvrir le menu Session)
+
+## Hors périmètre
+- L'import CSV.
+
+## Livré
+```
+
+## States
+
+| state | meaning | set by |
+|---|---|---|
+| backlog | being drafted | PM |
+| ready | Definition of Ready met, ACs frozen | PM, after the user's OK |
+| in-progress | a dev session works on it, on `branch` | dev or runner |
+| review | verification passed, review running | dev |
+| blocked | waits for the queue entries listed in `blocked_on` | dev, reviewer, runner |
+| done | merged, closed, moved to `done/` | closing step |
+
+## Definition of Ready
+
+- Contexte says why, and why each dependency.
+- At least one AC; every AC follows the rules below.
+- Hors périmètre is written.
+- Every id in `depends_on` exists; every id in `blocked_on` exists in the queue.
+- `agentic check <id>` reports no error.
+
+## Acceptance criteria
+
+1. Written before any code, testable. "Fonctionne bien" is not a criterion.
+2. Each declares its method: `auto` (exact command in backticks), `mesure` (command and
+   threshold), `humain` (what the user must observe). Prefer `auto`.
+3. The developer never ticks their own criteria: `auto` is ticked by the verification step,
+   `mesure` by the reviewer reading the number, `humain` by the user.
+4. No evidence, not validated. Evidence goes in Livré, one line per AC.
+5. Frozen once `ready`. Changing one is a scope change: user's explicit OK, noted in Contexte.
+
+A task is valid when every AC is proven and the Definition of Done holds.
+
+## Definition of Done
+
+Build and `check_command` green; every AC proven in Livré; diff limited to the task's scope;
+review accepted; Livré filled (commits, evidence, deviations).
+
+## Decision queue: `<tasks_dir>/QUEUE.md`
+
+```markdown
+## D1 · Stockage : SQLite ou CSV journaliers ?
+- débloque : TASK-004, TASK-005
+- posée : 2026-03-02 09:08, par pm
+- contexte : l'export filtre par période ; le tableau de bord relit l'historique.
+- options :
+  1. SQLite : requêtes par période simples (recommandé)
+  2. CSV journaliers : lisibles sans outil, mais une période = N fichiers
+- réponse :
+```
+
+- Prefixes: `D` design decision, `V` human AC to observe, `E` escalation (two review
+  refusals, budget spent, a rule that blocks).
+- Self-contained: someone must be able to answer without opening a task.
+- A question blocks only the tasks that list it in `blocked_on`.
+- Only sessions on the main checkout write here. A session in a worktree returns its question
+  instead; the runner writes it.
+- An answered entry stays, with `réponse :` filled; the answer is copied into each task it
+  unblocks, and into the decisions log when it is a design choice.
+
+## Decisions log entry (`decisions_log`, newest first)
+
+```markdown
+## 2026-03-02 · Stockage des mesures en SQLite
+- Contexte : …
+- Alternatives : …
+- Justification : …
+- Réversibilité : facile | moyenne | difficile, et pourquoi
+- Tâches : TASK-004, TASK-005
+```
