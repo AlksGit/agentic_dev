@@ -1,0 +1,10 @@
+# Runs the project's check command on every push and merge request.
+agentic-check:
+  stage: test
+  # Pick an image that has the toolchain the check needs.
+  image: python:3.12
+  script:
+    - {{CHECK}}
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH

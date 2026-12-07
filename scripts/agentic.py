@@ -10,6 +10,9 @@ Usage:
   agentic tick ID ACk --by reviewer|user --evidence "..."
   agentic close ID                      mark done, move to done/, regenerate the index
   agentic current                       print the task id of the current branch
+  agentic answer Q "réponse"            record an answer in QUEUE.md, unblock what it frees
+  agentic export [--out FILE]           project state as JSON (the contract for dashboards)
+  agentic setup [options]               install the agentic files in a project (see --help)
 Python standard library only.
 """
 import json
@@ -84,13 +87,17 @@ def parse_queue(path):
             h = QUEUE_RE.match(line.strip())
             if h:
                 current = h.group("id")
-                entries[current] = {"question": h.group("question"), "answer": "", "unblocks": ""}
+                entries[current] = {"question": h.group("question"), "answer": "", "unblocks": "",
+                                    "asked": "", "context": "", "options": []}
             elif current:
                 s = line.strip()
-                if s.startswith("- réponse :"):
-                    entries[current]["answer"] = s[len("- réponse :"):].strip()
-                elif s.startswith("- débloque :"):
-                    entries[current]["unblocks"] = s[len("- débloque :"):].strip()
+                fields = {"- réponse :": "answer", "- débloque :": "unblocks",
+                          "- posée :": "asked", "- contexte :": "context"}
+                key = next((k for k in fields if s.startswith(k)), None)
+                if key:
+                    entries[current][fields[key]] = s[len(key):].strip()
+                elif re.match(r"^\d+\.\s", s) and line.startswith((" ", "\t")):
+                    entries[current]["options"].append(re.sub(r"^\d+\.\s*", "", s))
     return entries
 
 
@@ -228,6 +235,9 @@ def main(argv):
         print(__doc__.strip())
         return 0
     root = project_root()
+    if argv[0] == "setup":
+        import agentic_setup
+        return agentic_setup.main(root, argv[1:])
     cfg = load_config(root)
     tasks_dir = os.path.join(root, cfg.get("tasks_dir", "tasks"))
     tasks = load_tasks(tasks_dir)

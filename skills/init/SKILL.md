@@ -1,0 +1,48 @@
+---
+name: init
+description: Installs the agentic system in the current project, new or already advanced. Interviews the user for the integration branch, the check command, CI and autonomy level, then writes the configuration, permissions, task folder and decision queue. Use when the user wants to set up, install or start using agentic in a project.
+disable-model-invocation: true
+---
+
+# Init
+
+Talk to the user in French, short. Write files only through `agentic setup`.
+
+## 1. Look before asking
+
+1. `.claude/agentic.json` exists: the project is already set up. Run `agentic setup --dry-run
+   --integration x --check x` to show what is missing, and stop unless something is.
+2. An older agent system (`.claude/commands/agents/`, a backlog file, a reviewer-feedback
+   file): say that `/agentic:migrate` will replace it, that it is not built yet, and ask
+   whether to install alongside for now.
+3. Collect facts, without asking: `git status`, branches, `git remote -v` (GitHub or GitLab),
+   whether there are commits. If there is code, send the `Explore` subagent to find the
+   language, the test framework and the command that runs the tests.
+4. `python --version`: missing means the hooks cannot run; say so plainly.
+
+## 2. Ask, in one round (AskUserQuestion)
+
+- Integration branch: an existing `dev` or `develop` if there is one, else `main`
+  (recommended for a solo project); offer to create `dev`.
+- Check command: the one you found first, marked recommended. It must run without a human
+  and fail on a failing test. A project with no code yet: the command the stack will use.
+- CI: only if there is a remote. GitHub Actions or GitLab CI according to the remote, or none.
+- Autonomy level: 1 (recommended: you validate framing, human criteria and merges), 0, or 2.
+
+## 3. Install
+
+1. No commit yet: commit nothing of the user's; setup files will form the first commit.
+2. Integration branch missing: create it from the current branch.
+3. Run, on the integration branch:
+   `agentic setup --integration <b> --check "<cmd>" --ci <github|gitlab|none> --level <n>`
+   Show its output. It never overwrites; a line saying a file exists is for the user to see.
+4. `agentic index`.
+5. Run the check command once and report the result. Red on an empty project is expected;
+   say so instead of hiding it.
+6. Stage exactly the paths setup printed, plus the index, and commit:
+   "Install the agentic agent system".
+
+## End
+
+Say what was installed in three lines, and what was not checked. Then:
+`Suivant : /agentic:pm <ce que tu veux construire>`.
