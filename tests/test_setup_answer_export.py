@@ -1,0 +1,187 @@
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+
+import agentic  # noqa: E402
+
+TASK = """---
+id: TASK-{n}
+title: Tâche {n}
+state: {state}
+depends_on: [{deps}]
+blocked_on: [{blocked}]
+branch: {branch}
+---
+## Contexte
+Pourquoi.
+
+## Critères d'acceptation
+- [x] AC1 — a · vérif : auto (`true`)
+- [ ] AC2 — b · vérif : humain (regarder)
+
+## Hors périmètre
+- rien
+
+## Livré
+"""
+
+QUEUE = """# File de décisions
+
+## D1 · Stockage : SQLite ou CSV ?
+- débloque : TASK-002, TASK-003
+- posée : 2026-03-02 09:08, par pm
+- contexte : l'export filtre par période.
+- options :
+  1. SQLite (recommandé)
+  2. CSV
+- réponse :
+
+## E1 · Revue refusée deux fois : période vide ?
+- débloque : TASK-003
+- réponse :
+"""
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        os.environ["CLAUDE_PROJECT_DIR"] = self.root
+
+    def tearDown(self):
+        os.environ.pop("CLAUDE_PROJECT_DIR", None)
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def cli(self, *args):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            try:
+                code = agentic.main(list(args))
+            except SystemExit as e:
+                return 1, str(e)
+        return code, buf.getvalue()
+
+    def read(self, rel):
+        with open(os.path.join(self.root, rel), encoding="utf-8") as f:
+            return f.read()
+
+
+class Setup(Base):
+    ARGS = ["setup", "--integration", "dev", "--check", "pytest -q", "--ci", "github", "--marketplace"]
+
+    def test_fresh_project(self):
+        code, out = self.cli(*self.ARGS)
+        self.assertEqual(code, 0, out)
+        cfg = json.loads(self.read(".claude/agentic.json"))
+        self.assertEqual((cfg["integration_branch"], cfg["check_command"]), ("dev", "pytest -q"))
+        settings = json.loads(self.read(".claude/settings.json"))
+        self.assertIn("Bash(git reset *)", settings["permissions"]["deny"])
+        self.assertTrue(settings["extraKnownMarketplaces"]["agentic"]["autoUpdate"])
+        self.assertIn("/agentic:help", self.read("CLAUDE.md"))
+        self.assertIn("# File de décisions", self.read("tasks/QUEUE.md"))
+        ci = self.read(".github/workflows/agentic-check.yml")
+        self.assertIn("run: pytest -q", ci)
+        self.assertIn("branches: [dev]", ci)
+
+    def test_idempotent_and_merges(self):
+        os.makedirs(os.path.join(self.root, ".claude"))
+        with open(os.path.join(self.root, ".claude", "settings.json"), "w") as f:
+            json.dump({"permissions": {"allow": ["Bash(ls *)"], "deny": ["Bash(rm *)"]}, "model": "x"}, f)
+        with open(os.path.join(self.root, "CLAUDE.md"), "w", encoding="utf-8") as f:
+            f.write("# Mon projet\n\nRègles maison.\n")
+        self.cli(*self.ARGS)
+        settings = json.loads(self.read(".claude/settings.json"))
+        self.assertEqual(settings["model"], "x")
+        self.assertEqual(settings["permissions"]["allow"], ["Bash(ls *)"])
+        self.assertIn("Bash(rm *)", settings["permissions"]["deny"])
+        self.assertTrue(self.read("CLAUDE.md").startswith("# Mon projet\n\nRègles maison.\n"))
+        code, out = self.cli(*self.ARGS)
+        self.assertIn("nothing to do", out)
+
+    def test_working_copy_skips_marketplace(self):
+        self.cli("setup", "--integration", "dev", "--check", "x", "--no-marketplace")
+        settings = json.loads(self.read(".claude/settings.json"))
+        self.assertNotIn("extraKnownMarketplaces", settings)
+        self.assertIn("deny", settings["permissions"])
+
+    def test_dry_run_writes_nothing(self):
+        _, out = self.cli(*self.ARGS, "--dry-run")
+        self.assertIn("create   .claude/agentic.json", out)
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".claude")))
+
+    def test_requires_branch_and_check(self):
+        code, out = self.cli("setup", "--integration", "dev")
+        self.assertEqual(code, 1)
+        self.assertIn("required", out)
+
+
+class WithTasks(Base):
+    def setUp(self):
+        super().setUp()
+        self.cli("setup", "--integration", "dev", "--check", "true")
+        with open(os.path.join(self.root, "tasks", "QUEUE.md"), "w", encoding="utf-8") as f:
+            f.write(QUEUE)
+        self.task("001", "done", sub="done")
+        self.task("002", "ready", deps="TASK-001", blocked="D1")
+        self.task("003", "blocked", blocked="D1, E1", branch="feat/task-003-x")
+
+    def task(self, n, state, deps="", blocked="", branch="", sub=""):
+        path = os.path.join(self.root, "tasks", sub, f"TASK-{n}-x.md")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(TASK.format(n=n, state=state, deps=deps, blocked=blocked, branch=branch))
+
+
+class Answer(WithTasks):
+    def test_answer_records_and_copies(self):
+        code, out = self.cli("answer", "D1", "SQLite")
+        self.assertEqual(code, 0, out)
+        q = self.read("tasks/QUEUE.md")
+        self.assertRegex(q, r"## D1 · .*\n(?:.*\n)*?- réponse : SQLite \(\d{4}-")
+        self.assertIn("- réponse :\n", q.split("## E1")[1])  # E1 untouched
+        t2 = self.read("tasks/TASK-002-x.md")
+        self.assertIn("Décision D1 (Stockage : SQLite ou CSV ?) : SQLite\n\n## Critères", t2)
+        self.assertIn("state: ready", t2)  # was ready, stays ready
+
+    def test_blocked_task_resumes_only_when_all_answered(self):
+        self.cli("answer", "D1", "SQLite")
+        self.assertIn("state: blocked", self.read("tasks/TASK-003-x.md"))
+        _, out = self.cli("answer", "E1", "fichier avec en-tête")
+        self.assertIn("unblocked: TASK-003", out)
+        self.assertIn("state: in-progress", self.read("tasks/TASK-003-x.md"))  # it had a branch
+
+    def test_unknown_question(self):
+        self.assertEqual(self.cli("answer", "D9", "x")[0], 1)
+
+
+class Export(WithTasks):
+    def test_contract(self):
+        self.cli("export", "--out", os.path.join(self.root, "state.json"))
+        data = json.loads(self.read("state.json"))
+        self.assertEqual(data["version"], 1)
+        self.assertEqual(data["counts"]["done"], 1)
+        tasks = {t["id"]: t for t in data["tasks"]}
+        self.assertEqual(tasks["TASK-002"]["waits_for"], ["D1"])
+        self.assertEqual(tasks["TASK-003"]["waits_for"], ["D1", "E1"])
+        self.assertEqual(tasks["TASK-002"]["criteria"][0], {"id": "AC1", "text": "a", "method": "auto", "done": True})
+        self.assertEqual(tasks["TASK-001"]["path"], "tasks/done/TASK-001-x.md")
+        q = {e["id"]: e for e in data["queue"]}
+        self.assertEqual(q["D1"]["blocks"], ["TASK-002", "TASK-003"])
+        self.assertEqual(q["D1"]["options"], ["SQLite (recommandé)", "CSV"])
+        self.assertEqual(q["D1"]["context"], "l'export filtre par période.")
+        self.assertFalse(q["D1"]["answered"])
+
+    def test_stdout(self):
+        code, out = self.cli("export")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["integration_branch"], "dev")
+
+
+if __name__ == "__main__":
+    unittest.main()

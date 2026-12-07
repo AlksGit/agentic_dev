@@ -3,6 +3,14 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-019 · `agentic export` est le contrat des tableaux de bord — proposée
+- **Contexte** : un tableau de bord visuel, dans un dépôt à part, doit lire l'état d'un projet
+  alors que les formats Markdown peuvent encore bouger.
+- **Justification** : un JSON versionné (`version`), qui ne change que par ajout ; le tableau
+  de bord ne lit jamais les fichiers Markdown. Le suivi du runner en direct passera par un
+  second flux, d'événements, à définir avec le runner.
+- **Réversibilité** : facile tant que `version` vaut 1.
+
 ## D-018 · Le cycle d'une tâche passe par des commandes, pas par l'édition à la main — proposée
 - **Contexte** : « le dev ne coche jamais ses critères » restait de la prose.
 - **Justification** : `agentic start` refuse une tâche non prête ; `agentic verify` est seul à

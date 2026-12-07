@@ -5,9 +5,11 @@ or hand-edit a state. Imported by agentic.py.
 """
 import datetime
 import hashlib
+import json
 import os
 import re
 import subprocess
+import sys
 
 import agentic as core
 
@@ -354,5 +356,102 @@ def cmd_current(root, cfg, tasks, queue, args):
     return 0
 
 
+def cmd_answer(root, cfg, tasks, queue, args):
+    if len(args) < 2 or not args[1].strip():
+        raise SystemExit('usage: agentic answer Q "réponse"')
+    qid, answer = args[0], args[1].strip()
+    if qid not in queue:
+        raise SystemExit(f"agentic: {qid} not in QUEUE.md")
+    tasks_dir = os.path.join(root, cfg.get("tasks_dir", "tasks"))
+    qpath = os.path.join(tasks_dir, "QUEUE.md")
+    text = read(qpath)
+    m = re.search(rf"^## {re.escape(qid)} · .*$", text, re.M)
+    nxt = re.search(r"^## ", text[m.end():], re.M)
+    end = m.end() + nxt.start() if nxt else len(text)
+    block = text[m.end():end]
+    line = f"- réponse : {answer} ({now()})"
+    if re.search(r"^- réponse :.*$", block, re.M):
+        block = re.sub(r"^- réponse :.*$", line, block, count=1, flags=re.M)
+    else:
+        block = block.rstrip("\n") + "\n" + line + "\n\n"
+    write(qpath, text[:m.end()] + block + text[end:])
+    queue[qid]["answer"] = answer
+    freed = []
+    for t in tasks:
+        if qid not in t.blocked_on:
+            continue
+        ttext = read(t.path)
+        bounds = section_bounds(ttext, "Contexte")
+        if bounds:  # the answer joins the task's context, where the developer will read it
+            _, end = bounds
+            body = ttext[:end].rstrip("\n")
+            ttext = f"{body}\nDécision {qid} ({queue[qid]['question']}) : {answer}\n\n{ttext[end:]}"
+        if t.state == "blocked" and all(queue.get(q, {}).get("answer") for q in t.blocked_on):
+            ttext = set_meta(ttext, "state", "in-progress" if t.meta.get("branch") else "ready")
+            freed.append(t.id)
+        write(t.path, ttext)
+    fresh = core.load_tasks(tasks_dir)
+    with open(os.path.join(tasks_dir, "INDEX.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(core.render_index(fresh, queue))
+    print(f"{qid}: answered")
+    if freed:
+        print(f"unblocked: {', '.join(freed)}")
+    return 0
+
+
+EXPORT_VERSION = 1
+
+
+def export_state(root, cfg, tasks, queue):
+    """The contract read by dashboards. Additive changes only; bump EXPORT_VERSION otherwise."""
+    pending = {k for k, v in queue.items() if not v["answer"]}
+    by_id = {t.id: t for t in tasks}
+    out_tasks = []
+    for t in tasks:
+        waits = [d for d in t.depends_on if by_id.get(d) and by_id[d].state != "done"]
+        waits += [q for q in t.blocked_on if q in pending]
+        out_tasks.append({
+            "id": t.id, "title": t.title, "state": t.state,
+            "depends_on": t.depends_on, "blocked_on": t.blocked_on, "waits_for": waits,
+            "branch": t.meta.get("branch", ""),
+            "path": os.path.relpath(t.path, root).replace("\\", "/"),
+            "criteria": [{"id": a["id"], "text": a["text"], "method": a["method"],
+                          "done": a["done"] in "xX"} for a in t.criteria],
+            "reviews": len(re.findall(r"^### Revue \d+", read(t.path), re.M)),
+        })
+    out_queue = [{"id": k, "question": v["question"], "answered": bool(v["answer"]), "answer": v["answer"],
+                  "unblocks": v["unblocks"], "asked": v["asked"], "context": v["context"],
+                  "options": v["options"], "blocks": [t.id for t in tasks if k in t.blocked_on]}
+                 for k, v in queue.items()]
+    _, head = git(root, "rev-parse", "--short", "HEAD")
+    return {
+        "version": EXPORT_VERSION,
+        "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "project": os.path.basename(os.path.abspath(root)),
+        "integration_branch": integration(cfg),
+        "current_branch": current_branch(root),
+        "head": head,
+        "autonomy_level": cfg.get("autonomy_level", 1),
+        "counts": {s: sum(1 for t in tasks if t.state == s) for s in core.STATES},
+        "tasks": out_tasks,
+        "queue": out_queue,
+    }
+
+
+def cmd_export(root, cfg, tasks, queue, args):
+    data = json.dumps(export_state(root, cfg, tasks, queue), ensure_ascii=False, indent=2)
+    if "--out" in args:
+        path = args[args.index("--out") + 1]
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(data + "\n")
+        print(f"export: {path}")
+    else:
+        if hasattr(sys.stdout, "reconfigure"):  # a console may not be UTF-8
+            sys.stdout.reconfigure(encoding="utf-8")
+        print(data)
+    return 0
+
+
 COMMANDS = {"start": cmd_start, "state": cmd_state, "verify": cmd_verify,
-            "tick": cmd_tick, "close": cmd_close, "current": cmd_current}
+            "tick": cmd_tick, "close": cmd_close, "current": cmd_current,
+            "answer": cmd_answer, "export": cmd_export}

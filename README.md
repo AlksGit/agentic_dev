@@ -5,7 +5,8 @@ avec critères d'acceptation, un dev qui code sur sa branche, une revue indépen
 de décisions qui regroupe tout ce qui t'attend, un runner qui enchaîne les tâches prêtes, et des
 hooks qui empêchent le git destructif.
 
-État : **en construction**. Disponible : `/agentic:help`, `/agentic:pm`, `/agentic:dev` avec le subagent `reviewer`,
+État : **en construction**. Disponible : `/agentic:help`, `/agentic:init`, `/agentic:pm`, `/agentic:dev` avec le subagent
+`reviewer`, `/agentic:decide`,
 les hooks `guard_git`, `branch_first` et `verify_on_stop`, et la commande `agentic`
 (`agentic help`). Le reste est
 décrit dans [docs/design/](docs/design/README.md).
@@ -28,6 +29,18 @@ puis, dans `claude` : `/agentic:init` pour un projet sans système d'agents, ou
 `/agentic:migrate` pour remplacer un système existant (à venir).
 
 Chaque nouveau clone du projet refait `claude plugin install` une fois.
+
+## Essayer depuis un clone de ce dépôt
+
+Dans le projet à équiper, lancer Claude Code avec le plugin chargé depuis le clone (les
+modifications du plugin sont prises au lancement suivant) :
+
+```
+claude --plugin-dir <chemin-du-clone>/agentic_dev
+```
+
+puis `/agentic:init`. Dans ce mode, `setup` ne déclare pas la marketplace dans le projet, pour
+ne pas charger le plugin deux fois.
 
 ## Les commandes
 
