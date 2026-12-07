@@ -1,0 +1,358 @@
+"""Task lifecycle commands: start, state, verify, tick, close, current.
+
+They edit task files deterministically so that no agent has to tick its own criteria
+or hand-edit a state. Imported by agentic.py.
+"""
+import datetime
+import hashlib
+import os
+import re
+import subprocess
+
+import agentic as core
+
+BRANCH_RE = re.compile(r"^(feat|fix)/(task-\d{3,})(?:-|$)", re.I)
+CMD_TIMEOUT = 900
+
+
+def git(root, *args):
+    out = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", timeout=60)
+    return out.returncode, out.stdout.strip()
+
+
+def current_branch(root):
+    code, out = git(root, "rev-parse", "--abbrev-ref", "HEAD")
+    return out if code == 0 else ""
+
+
+def task_id_of_branch(branch):
+    m = BRANCH_RE.match(branch or "")
+    return m.group(2).upper() if m else ""
+
+
+def integration(cfg):
+    value = cfg.get("integration_branch") or "main"
+    return value if isinstance(value, str) else value[0]
+
+
+def now():
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+
+
+def find(tasks, task_id):
+    for t in tasks:
+        if t.id == task_id:
+            return t
+    raise SystemExit(f"agentic: {task_id} not found")
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read().replace("\r\n", "\n")
+
+
+def write(path, text):
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+def set_meta(text, key, value):
+    pattern = re.compile(rf"^{re.escape(key)}:.*$", re.M)
+    head, sep, body = text.partition("\n---\n")
+    if pattern.search(head):
+        head = pattern.sub(f"{key}: {value}", head, count=1)
+    else:
+        head += f"\n{key}: {value}"
+    return head + sep + body
+
+
+def set_ac(text, ac_id, done):
+    mark = "x" if done else " "
+    return re.sub(rf"^- \[[ xX]\] {re.escape(ac_id)} —", f"- [{mark}] {ac_id} —", text, count=1, flags=re.M)
+
+
+def section_bounds(text, title):
+    m = re.search(rf"^## {re.escape(title)}\s*$", text, re.M)
+    if not m:
+        return None
+    nxt = re.search(r"^## ", text[m.end():], re.M)
+    return m.end(), (m.end() + nxt.start()) if nxt else len(text)
+
+
+def ensure_section(text, title):
+    if section_bounds(text, title) is None:
+        text = text.rstrip("\n") + f"\n\n## {title}\n"
+    return text
+
+
+def replace_subsection(text, section, sub, content):
+    """Replace (or add) '### <sub>…' inside '## <section>' with content."""
+    text = ensure_section(text, section)
+    start, end = section_bounds(text, section)
+    body = text[start:end]
+    m = re.search(rf"^### {re.escape(sub)}.*$", body, re.M)
+    block = content.rstrip("\n") + "\n"
+    if m:
+        nxt = re.search(r"^### ", body[m.end():], re.M)
+        stop = m.end() + nxt.start() if nxt else len(body)
+        body = body[:m.start()] + block + ("\n" if nxt else "") + body[stop:].lstrip("\n")
+    elif body.strip():
+        body = body.rstrip("\n") + "\n\n" + block
+    else:
+        body = "\n" + block
+    if not body.startswith("\n"):
+        body = "\n" + body
+    tail = text[end:]
+    return text[:start] + body.rstrip("\n") + "\n" + ("\n" + tail if tail else "")
+
+
+def append_to_subsection(text, section, sub, line):
+    text = ensure_section(text, section)
+    start, end = section_bounds(text, section)
+    body = text[start:end]
+    m = re.search(rf"^### {re.escape(sub)}\s*$", body, re.M)
+    if not m:
+        return replace_subsection(text, section, sub, f"### {sub}\n{line}")
+    nxt = re.search(r"^### ", body[m.end():], re.M)
+    stop = m.end() + nxt.start() if nxt else len(body)
+    chunk = body[m.end():stop].rstrip("\n") + "\n" + line + "\n" + ("\n" if nxt else "")
+    body = body[:m.end()] + chunk + body[stop:].lstrip("\n")
+    tail = text[end:]
+    return text[:start] + body.rstrip("\n") + "\n" + ("\n" + tail if tail else "")
+
+
+def command_of(ac):
+    m = re.search(r"`([^`]+)`", ac["detail"])
+    return m.group(1) if m else ""
+
+
+def run_shell(cmd, root):
+    try:
+        out = subprocess.run(cmd, cwd=root, shell=True, capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=CMD_TIMEOUT)
+        lines = (out.stdout + out.stderr).strip().splitlines()
+        return out.returncode, lines
+    except subprocess.TimeoutExpired:
+        return 124, [f"timeout after {CMD_TIMEOUT} s"]
+
+
+def fingerprint(root, cfg):
+    """Hash of the code as it stands, task files excluded, so that ticking a task file or
+    committing it does not invalidate a green verification."""
+    tasks = cfg.get("tasks_dir", "tasks").strip("/")
+    code, base = git(root, "merge-base", "HEAD", integration(cfg))
+    if code != 0:
+        base = "HEAD"
+    # Hash the current content of every file that differs from the base, whether the change
+    # is committed, staged, unstaged or untracked: committing must not change the result.
+    h = hashlib.sha256()
+    _, head = git(root, "rev-parse", "HEAD^{tree}") if base == "HEAD" else (0, "")
+    h.update(head.encode("utf-8"))
+    _, changed = git(root, "diff", "--name-only", base, "--", ".", f":(exclude){tasks}")
+    _, untracked = git(root, "ls-files", "--others", "--exclude-standard", "--", ".", f":(exclude){tasks}")
+    for name in sorted(set(changed.splitlines()) | set(untracked.splitlines())):
+        h.update(b"\0" + name.encode("utf-8") + b"\0")
+        try:
+            with open(os.path.join(root, name), "rb") as f:
+                h.update(f.read().replace(b"\r\n", b"\n"))
+        except OSError:
+            h.update(b"<deleted>")
+    return h.hexdigest()
+
+
+def stamp_path(root, task_id):
+    code, gitdir = git(root, "rev-parse", "--absolute-git-dir")
+    if code != 0:
+        return ""
+    return os.path.join(gitdir, "agentic", f"verified-{task_id}")
+
+
+def is_verified(root, cfg, task_id):
+    path = stamp_path(root, task_id)
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip() == fingerprint(root, cfg)
+    except OSError:
+        return False
+
+
+def save_stamp(root, cfg, task_id):
+    path = stamp_path(root, task_id)
+    if path:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(fingerprint(root, cfg))
+
+
+# ---- commands -------------------------------------------------------------------------
+
+def cmd_start(root, cfg, tasks, queue, args):
+    if not args:
+        raise SystemExit("usage: agentic start TASK-n [--fix] [--from TASK-k]")
+    task = find(tasks, args[0])
+    kind = "fix" if "--fix" in args else "feat"
+    stack = args[args.index("--from") + 1] if "--from" in args else ""
+    errors = core.check_task(task, {t.id for t in tasks}, queue)
+    if task.state != "ready":
+        errors.append(f"state is '{task.state}', only a ready task can start")
+    pending = [q for q in task.blocked_on if not queue.get(q, {}).get("answer")]
+    if pending:
+        errors.append(f"waits for {', '.join(pending)} in QUEUE.md: /agentic:decide")
+    by_id = {t.id: t for t in tasks}
+    base = integration(cfg)
+    for dep in task.depends_on:
+        d = by_id.get(dep)
+        if d and d.state != "done":
+            if dep == stack and d.meta.get("branch"):
+                base = d.meta["branch"]
+            else:
+                errors.append(f"depends on {dep} ({d.state if d else 'missing'}); "
+                              f"to stack on its branch: --from {dep}")
+    if errors:
+        for e in errors:
+            print(f"{task.id}: {e}")
+        return 1
+    slug = os.path.basename(task.path)[len(task.id) + 1:-3]
+    branch = f"{kind}/{task.id.lower()}-{slug}"[:80]
+    text = set_meta(set_meta(read(task.path), "state", "in-progress"), "branch", branch)
+    write(task.path, text)
+    rel = os.path.relpath(task.path, root).replace("\\", "/")
+    print(f"{task.id}: in-progress, branch {branch} from {base}")
+    if base != integration(cfg):
+        print(f"Stacked on {stack}: say so to the user; propagate its changes by merge, never rebase.")
+    print("Next, exactly:")
+    print(f"  git add {rel}")
+    print(f'  git commit -m "Start {task.id}"')
+    print(f"  git checkout -b {branch} {base}")
+    return 0
+
+
+def cmd_state(root, cfg, tasks, queue, args):
+    if len(args) < 2 or args[1] not in ("in-progress", "review", "blocked"):
+        raise SystemExit("usage: agentic state TASK-n in-progress|review|blocked [--on Q1,Q2]")
+    task = find(tasks, args[0])
+    text = set_meta(read(task.path), "state", args[1])
+    if args[1] == "blocked":
+        if "--on" not in args:
+            raise SystemExit("agentic: blocked needs --on <queue ids>")
+        ids = args[args.index("--on") + 1]
+        missing = [q for q in ids.split(",") if q not in queue]
+        if missing:
+            raise SystemExit(f"agentic: {', '.join(missing)} not in QUEUE.md; write the question first")
+        text = set_meta(text, "blocked_on", "[" + ", ".join(ids.split(",")) + "]")
+    if args[1] == "review" and not is_verified(root, cfg, task.id):
+        raise SystemExit(f"agentic: run 'agentic verify {task.id}' until it is green before review")
+    write(task.path, text)
+    print(f"{task.id}: {args[1]}")
+    return 0
+
+
+def cmd_verify(root, cfg, tasks, queue, args):
+    task_id = args[0] if args else task_id_of_branch(current_branch(root))
+    if not task_id:
+        raise SystemExit("usage: agentic verify TASK-n (or run it on the task's branch)")
+    task = find(tasks, task_id)
+    steps = []
+    for label, cmd in (("build", cfg.get("build_command")), ("check", cfg.get("check_command"))):
+        if cmd:
+            steps.append((label, None, cmd))
+    for ac in task.criteria:
+        if ac["method"] in ("auto", "mesure"):
+            steps.append((ac["id"], ac, command_of(ac)))
+    results, ok = [], True
+    for label, ac, cmd in steps:
+        if not cmd:
+            results.append((label, ac, cmd, None, ["no command in backticks"]))
+            ok = ok and not (ac and ac["method"] == "auto")
+            continue
+        code, lines = run_shell(cmd, root)
+        results.append((label, ac, cmd, code, lines))
+        if code != 0 and (ac is None or ac["method"] == "auto"):
+            ok = False
+    text = read(task.path)
+    _, sha = git(root, "rev-parse", "--short", "HEAD")
+    block = [f"### Vérification · agentic verify · {now()} · {sha or 'sans commit'}"]
+    for label, ac, cmd, code, lines in results:
+        last = lines[-1][:160] if lines else ""
+        if ac is None:
+            block.append(f"- {label} `{cmd}` : {'OK' if code == 0 else f'ÉCHEC (code {code})'} · {last}")
+        elif ac["method"] == "auto":
+            passed = code == 0
+            text = set_ac(text, ac["id"], passed)
+            block.append(f"- {ac['id']} · auto `{cmd}` : {'OK' if passed else f'ÉCHEC (code {code})'} · {last}")
+        else:
+            block.append(f"- {ac['id']} · mesure `{cmd}` : code {code} · {last} · à juger par le reviewer")
+    text = replace_subsection(text, "Livré", "Vérification", "\n".join(block))
+    write(task.path, text)
+    for label, ac, cmd, code, lines in results:
+        status = "OK" if code == 0 else ("—" if code is None else f"FAIL ({code})")
+        print(f"{label:6} {status:10} {cmd}")
+        if code not in (0, None) and (ac is None or ac["method"] == "auto"):
+            for l in lines[-15:]:
+                print(f"         {l}")
+    if ok:
+        save_stamp(root, cfg, task.id)
+        print(f"{task.id}: verification green")
+        return 0
+    print(f"{task.id}: verification FAILED")
+    return 1
+
+
+def cmd_tick(root, cfg, tasks, queue, args):
+    usage = 'usage: agentic tick TASK-n ACk --by reviewer|user --evidence "<preuve>"'
+    if len(args) < 2 or "--by" not in args or "--evidence" not in args:
+        raise SystemExit(usage)
+    task = find(tasks, args[0])
+    who = args[args.index("--by") + 1]
+    evidence = args[args.index("--evidence") + 1].strip()
+    if who not in ("reviewer", "user"):
+        raise SystemExit("agentic: only the reviewer or the user tick a criterion, never the developer")
+    if not evidence:
+        raise SystemExit("agentic: no evidence, no validation")
+    ac = next((a for a in task.criteria if a["id"] == args[1]), None)
+    if not ac:
+        raise SystemExit(f"agentic: {args[1]} not in {task.id}")
+    if ac["method"] == "auto":
+        raise SystemExit(f"agentic: {ac['id']} is auto; only 'agentic verify' ticks it")
+    if ac["method"] == "humain" and who != "user":
+        raise SystemExit(f"agentic: {ac['id']} is humain; only the user validates it")
+    text = set_ac(read(task.path), ac["id"], True)
+    label = "le reviewer" if who == "reviewer" else "l'utilisateur"
+    text = append_to_subsection(text, "Livré", "Validations", f"- {ac['id']} · validé par {label} · {now()} · {evidence}")
+    write(task.path, text)
+    print(f"{task.id} {ac['id']}: validated by {who}")
+    return 0
+
+
+def cmd_close(root, cfg, tasks, queue, args):
+    if not args:
+        raise SystemExit("usage: agentic close TASK-n")
+    task = find(tasks, args[0])
+    open_ = [a["id"] for a in task.criteria if a["done"] not in "xX"]
+    if open_:
+        raise SystemExit(f"agentic: {task.id} cannot close, not validated: {', '.join(open_)}")
+    tasks_dir = os.path.join(root, cfg.get("tasks_dir", "tasks"))
+    dest = os.path.join(tasks_dir, "done", os.path.basename(task.path))
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    write(task.path, set_meta(read(task.path), "state", "done"))
+    os.replace(task.path, dest)
+    fresh = core.load_tasks(tasks_dir)
+    with open(os.path.join(tasks_dir, "INDEX.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(core.render_index(fresh, queue))
+    rel = lambda p: os.path.relpath(p, root).replace("\\", "/")
+    print(f"{task.id}: done, moved to {rel(dest)}")
+    print(f"Stage: git add {rel(task.path)} {rel(dest)} {rel(os.path.join(tasks_dir, 'INDEX.md'))}")
+    return 0
+
+
+def cmd_current(root, cfg, tasks, queue, args):
+    task_id = task_id_of_branch(current_branch(root))
+    if not task_id:
+        return 1
+    print(task_id)
+    return 0
+
+
+COMMANDS = {"start": cmd_start, "state": cmd_state, "verify": cmd_verify,
+            "tick": cmd_tick, "close": cmd_close, "current": cmd_current}
