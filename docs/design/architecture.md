@@ -1,0 +1,121 @@
+# Architecture
+
+## 1. Forme : un plugin Claude Code
+
+Le système est livré comme un **plugin** (nom provisoire `agentic`), installé depuis une
+marketplace locale et activé projet par projet (`enabledPlugins`). Les commandes sont
+préfixées : `/agentic:pm`, `/agentic:dev`…
+
+Ce qu'un plugin **ne peut pas** livrer, et comment on compense :
+
+| Manque | Compensation |
+|---|---|
+| `permissions` | `/agentic:init` écrit les `permissions.deny` dans `.claude/settings.json` du projet hôte |
+| `CLAUDE.md` | `/agentic:init` écrit `.claude/agentic.json` (paramètres lus par les hooks et le runner) et ajoute au `CLAUDE.md` hôte une ligne qui y renvoie |
+| `hooks`, `permissionMode` dans les agents du plugin | les hooks sont au niveau du plugin (`hooks/hooks.json`) ou dans les skills |
+
+## 2. Disposition proposée
+
+```
+.claude-plugin/
+  plugin.json            # nom, version, userConfig
+  marketplace.json
+skills/
+  pm/SKILL.md            # cadrage, découpage, critères, brainstorm
+  dev/SKILL.md           # la branche d'abord, tests d'abord, self-review
+  orchestrator/SKILL.md  # travail sans code
+  decide/SKILL.md        # dépiler la file de décisions
+  help/SKILL.md          # aide-mémoire des commandes, et laquelle sert maintenant
+  init/SKILL.md          # installer dans un projet hôte
+  migrate/SKILL.md       # remplacer un système d'agents existant
+  lesson/SKILL.md        # remonter une leçon générique en issue
+  retro/SKILL.md
+  task-format/           # référence : modèle de tâche, DoR, DoD, règles des critères
+  <domaine>/             # savoir-faire, voir skills-catalog.md
+agents/
+  reviewer.md            # lecture seule, contexte neuf
+  status.md              # photo instantanée, petit modèle
+hooks/
+  hooks.json
+bin/
+  agentic                # run, index, status
+  guards/                # scripts des hooks, avec leurs tests
+templates/
+  claude-md-block.md     # paramètres à ajouter au CLAUDE.md hôte
+  settings.json          # permissions.deny
+  task.md, queue.md, decision.md
+```
+
+À confirmer : langage des scripts (voir open-questions.md).
+
+## 3. Skill ou subagent
+
+Règle : **skill par défaut**, subagent seulement quand l'isolement rapporte quelque chose.
+
+| Rôle | Forme | Pourquoi |
+|---|---|---|
+| PM | skill | interactif : pose des questions, ce qu'un subagent ne peut pas |
+| Dev | skill | interactif au niveau 0-1 ; dans le runner, chargé par la session `claude -p` |
+| Orchestrator | skill | interactif |
+| Decide | skill | dialogue de questions à choix |
+| Reviewer | subagent | contexte neuf (n'a pas vu le code s'écrire), outils en lecture seule |
+| Status | subagent | lecture seule, petit modèle, ne pollue pas le contexte |
+| Exploration au cadrage | subagent (`Explore` intégré) | lecture seule, ne rapporte que la conclusion |
+| Spécialistes (méca, hard) | skill dev + skill de domaine | le rôle reste court, le savoir est chargé à la demande |
+
+Le modèle est fixé par le frontmatter (`model:`), jamais dans la prose.
+
+Pas de plan mode : l'utilisateur travaille en mode auto. Le rôle « explorer sans écrire » est
+tenu par le subagent en lecture seule, la validation par une question à choix.
+
+## 4. Faire appliquer les règles
+
+### `permissions.deny` (tient dans tous les modes)
+
+`git reset`, `git clean`, `git checkout --`, `git branch -d/-D`, `git stash drop`,
+`git push --force` et `-f`, `git rebase`, push vers la branche d'intégration.
+
+### Hooks
+
+| Hook | Événement | Effet |
+|---|---|---|
+| `status` | SessionStart | affiche tâches en cours, file en attente, état du runner |
+| `guard_git` | PreToolUse `Bash\|PowerShell` | bloque git destructif, `git add -A` / `.`, `commit -a`, `git -C` ; demande (`ask`) avant push ou merge vers l'intégration. **Construit**, avec ses tests |
+| `branch_first` | PreToolUse `Edit\|Write` | bloque l'écriture sur la branche d'intégration, sauf dans `tasks_dir` |
+| `verify` | Stop | lance la commande de check ; bloque la fin tant qu'elle échoue |
+
+Un hook bloque en sortant avec le code 2 et un message qui dit **quoi faire à la place**.
+Chaque script de hook a ses tests.
+
+Le hook `Stop` est neutralisé par Claude Code après 8 blocages consécutifs : le runner traite
+ce cas comme un échec et escalade.
+
+## 5. Paramètres du projet hôte
+
+Dans `.claude/agentic.json` du projet hôte, versionné (modèle : `templates/agentic.json`).
+Un fichier plutôt que le `CLAUDE.md` : les hooks et le runner doivent le lire sans interpréter
+de la prose. `userConfig` ne convient pas : ses valeurs sont rangées dans les réglages de
+l'utilisateur, pas du projet.
+
+| Paramètre | Exemple inventé |
+|---|---|
+| `integration_branch` | `dev` |
+| `tasks_dir` | `tasks/` |
+| `decisions_log` | `docs/decisions.md` |
+| `check_command` | `pytest -q` |
+| `build_command` | `make` |
+| `generated_paths` | `build/`, `gen/` |
+| `delivery_language` | `fr` |
+| `autonomy_level` | `1` |
+| `runner_budget` | 40 tours, 3 $ par tâche |
+| `private_names` | noms à ne jamais laisser sortir du projet (leçons remontées) |
+
+## 6. Installation et mise à jour
+
+Voir [distribution.md](distribution.md). `/agentic:init` est une skill : la doc ne prévoit
+aucun mécanisme de plugin pour copier des fichiers dans le projet hôte.
+
+## 7. Outils intégrés à réutiliser plutôt qu'à réécrire
+
+`/code-review` (avec la consigne « pas de style »), `/verify`, `/batch`, `claude plugin eval`
+pour tester les skills, `/skill-doctor`.

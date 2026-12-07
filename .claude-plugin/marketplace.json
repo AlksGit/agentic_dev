@@ -1,0 +1,11 @@
+{
+  "name": "agentic",
+  "owner": { "name": "agentic" },
+  "plugins": [
+    {
+      "name": "agentic",
+      "source": "./",
+      "description": "Agent system for Claude Code: roles, task cycle, decision queue, git guards."
+    }
+  ]
+}

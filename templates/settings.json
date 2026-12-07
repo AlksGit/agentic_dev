@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git reset *)",
+      "Bash(git clean *)",
+      "Bash(git rebase *)",
+      "Bash(git checkout -- *)",
+      "Bash(git branch -d *)",
+      "Bash(git branch -D *)",
+      "Bash(git branch --delete *)",
+      "Bash(git stash drop *)",
+      "Bash(git stash clear *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push --force-with-lease *)",
+      "Bash(git add -A *)",
+      "Bash(git add . *)",
+      "Bash(git -C *)"
+    ]
+  },
+  "extraKnownMarketplaces": {
+    "agentic": {
+      "source": {
+        "source": "github",
+        "repo": "AlksGit/agentic_dev"
+      },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "agentic@agentic": true
+  }
+}

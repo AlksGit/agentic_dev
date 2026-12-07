@@ -1,0 +1,201 @@
+# Le cycle d'une tâche
+
+## 1. La tâche
+
+Un fichier par tâche dans le dossier des tâches du projet hôte (paramètre `tasks_dir`). Un index
+est **généré** par script, jamais édité à la main. Les tâches livrées vont dans `done/`.
+
+```markdown
+---
+id: TASK-014
+title: Export a session to CSV
+state: ready            # backlog | ready | in-progress | review | done | blocked
+depends_on: [TASK-011]
+blocked_on: []          # ids de la file de décisions (D1, V2, E1…)
+branch:
+---
+## Contexte
+Pourquoi cette tâche, en trois lignes. Lien vers la décision d'origine s'il y en a une.
+
+## Critères d'acceptation
+- [ ] AC1 — 10 000 lignes exportées en moins de 2 s · vérif : auto (`pytest -k large`)
+- [ ] AC2 — les accents s'ouvrent correctement dans un tableur · vérif : auto (`pytest -k utf8`)
+- [ ] AC3 — le bouton est dans le menu Session · vérif : humain
+
+## Hors périmètre
+- L'import CSV.
+
+## Livré
+(rempli à la clôture : commits, preuves de chaque critère, écarts)
+```
+
+### États
+
+| État | Signifie | Qui l'y met |
+|---|---|---|
+| backlog | idée notée, pas encore cadrée | PM |
+| ready | Definition of Ready remplie, critères gelés | PM, avec l'accord de l'utilisateur |
+| in-progress | une session dev y travaille, sur sa branche | dev (ou runner) |
+| review | vérification passée, revue en cours | dev |
+| blocked | attend une entrée de la file de décisions (`blocked_on`) | dev, reviewer ou runner |
+| done | mergée, clôturée, déplacée dans `done/` | clôture |
+
+**Definition of Ready** : contexte, critères d'acceptation avec méthode de vérification, hors
+périmètre, dépendances justifiées, aucune décision ouverte non signalée dans `blocked_on`.
+
+**Definition of Done** (commune, centralisée, jamais recopiée dans les agents) : build et check
+natif verts, tests verts, tous les critères prouvés, diff limité au périmètre, revue acceptée,
+section « Livré » remplie.
+
+## 2. Les critères d'acceptation
+
+1. **Écrits avant le code**, et testables. « Marche bien » n'est pas un critère.
+2. **Chacun déclare sa méthode** : `auto` (une commande), `mesure` (un chiffre et son seuil),
+   `humain` (l'utilisateur constate).
+3. **Le dev ne coche jamais ses propres critères.** Un `auto` est coché par le hook de
+   vérification, un `mesure` par le reviewer au vu du chiffre, un `humain` par l'utilisateur.
+4. **Pas de preuve, pas de validation.** La preuve est jointe dans « Livré ».
+5. **Gelés à l'état ready.** Les changer ensuite est un changement de périmètre : retour au PM,
+   accord de l'utilisateur.
+
+Valide = tous les critères prouvés + Definition of Done.
+
+## 3. Les circuits
+
+| Circuit | Étapes | Quand |
+|---|---|---|
+| Fonctionnalité | Entrée → Cadrage → Code → Vérif → Revue → Merge → Clôture → Rétro | cas général |
+| Correctif | Entrée → Cadrage court → Code → Vérif → Revue → Merge → Clôture | bug, une cause identifiée |
+| Sans code | Entrée → Orchestrator → Preuve → Clôture | vérifier une livraison, répondre, ouvrir des issues |
+| Décision | Discussion → l'utilisateur tranche → sortie | brainstorm, choix d'architecture |
+
+Une décision a toujours une **sortie** : des tâches, une entrée au journal de décisions, ou
+« pas d'action » écrit explicitement.
+
+### Les étapes
+
+- **Entrée** : une demande de l'utilisateur, une rétro, une issue.
+- **Cadrage** : le PM explore le code via un subagent en lecture seule, pose ses questions à
+  choix, écrit la tâche et ses critères. Fusionne les anciennes étapes « prête ? » et
+  « conception » : une seule validation par l'utilisateur.
+- **Code** : la branche d'abord (`feat|fix/<task-id>-<slug>` depuis la branche d'intégration),
+  les tests d'abord quand c'est possible, petits commits, chemins explicites.
+- **Vérif** : le hook `Stop` lance la commande de check du projet ; la session ne peut pas se
+  terminer tant qu'elle échoue. Les critères `auto` verts sont cochés avec leur preuve.
+- **Revue** : subagent reviewer, contexte neuf, lecture seule. Confronte chaque critère à sa
+  preuve, vérifie la DoD, signale des erreurs et pas du style.
+- **Merge** : selon le niveau d'autonomie. Tests relancés après merge.
+- **Clôture** : section « Livré », fichier déplacé dans `done/`, index régénéré.
+- **Rétro** : propose au plus une leçon, à placer dans le `CLAUDE.md` hôte ou une skill.
+  L'utilisateur accepte ou refuse.
+
+### Boucles bornées
+
+- Revue refusée **deux fois** → la tâche passe `blocked`, une question `E…` part dans la file.
+  Pas de troisième essai : deux refus pour la même raison signalent un désaccord sur le
+  comportement attendu, pas un problème de code.
+- Budget de tours ou de coût épuisé → même traitement, question dans la file.
+- Une règle ou un hook qui bloque la tâche → le dire et laisser l'utilisateur trancher. Ne
+  jamais contourner.
+
+## 4. Les niveaux d'autonomie
+
+| Niveau | L'utilisateur valide | Le reste se fait seul |
+|---|---|---|
+| 0 Assisté | cadrage, chaque étape, merge | rien |
+| 1 Supervisé | cadrage, critères humains, merge | code, vérif, revue, clôture |
+| 2 Autonome | cadrage, critères humains | code, vérif, revue, merge si tout est vert, clôture |
+
+**Jamais seul, à aucun niveau** : release, livraison à un client, commande de fabrication,
+dépense, toute action irréversible ou visible hors du dépôt.
+
+Le niveau est un paramètre du projet hôte, surchargeable au lancement du runner.
+
+## 5. La file de décisions
+
+Un seul fichier (`<tasks_dir>/QUEUE.md`), une entrée par question.
+
+```markdown
+## D1 · Stockage : SQLite ou CSV journaliers ?
+- débloque : TASK-004, TASK-005
+- posée : 2026-03-02 09:08, par pm
+- contexte : l'export filtre par période ; le tableau de bord relit l'historique.
+- options :
+  1. SQLite : requêtes par période simples, un seul fichier (recommandé)
+  2. CSV journaliers : lisibles sans outil, mais une période = N fichiers
+- réponse :
+```
+
+Préfixes : `D` décision de conception, `V` critère humain à constater, `E` escalade (boucle
+bornée atteinte, budget épuisé, règle qui bloque).
+
+- **Chaque question est autonome** : contexte, options, recommandation, ce qu'elle débloque.
+  On doit pouvoir répondre sans ouvrir de tâche.
+- **Une question ne bloque que les tâches qui la citent** dans `blocked_on`. Tout le reste avance.
+- **On répond** avec `/agentic:decide` (questions à choix, triées par nombre de tâches
+  débloquées, option « plus tard ») ou en remplissant `réponse :` à la main.
+- **Une réponse a une trace** : reportée dans la tâche ; si c'est un choix d'architecture,
+  inscrite au journal de décisions du projet.
+- **Écrivains** : uniquement les processus qui tournent sur le dépôt principal (PM, decide,
+  runner). Une session dans un worktree n'écrit jamais dans la file : elle termine en rendant
+  sa question, le runner l'inscrit. Sinon la question resterait dans une copie que personne ne
+  lit.
+
+## 6. Le runner (niveaux 1 et 2)
+
+Un script lancé dans un terminal à part (`agentic run`), indépendant de la session de
+l'utilisateur.
+
+Boucle :
+1. Choisir une tâche `ready` dont les dépendances sont `done` et `blocked_on` vide.
+2. Créer son worktree et sa branche ; lancer
+   `claude -p --permission-mode auto --max-turns N --max-budget-usd X` avec la skill dev.
+3. À la fin de la session : lire son résultat structuré (livrée, bloquée + question, échec).
+4. Livrée et tout vert → merge selon le niveau, tests après merge, clôture. Bloquée → question
+   dans la file, branche poussée, tâche `blocked`. Rien n'est perdu.
+5. Recommencer. Lancer jusqu'à `--paralleles` tâches en même temps.
+
+Quand plus rien n'est faisable sans l'utilisateur, le runner **le dit, notifie et attend** que
+la file change. Il ne devine pas et ne tourne pas à vide.
+
+Il relit la file et les tâches régulièrement : une réponse ou une nouvelle tâche `ready` est
+prise en compte sans relance.
+
+État propre au runner (compteur de refus, budget consommé, actions bloquées par les hooks) :
+dans un fichier non versionné, hors des worktrees.
+
+## 7. Travailler pendant que le runner tourne
+
+L'utilisateur peut brainstormer avec le PM dans sa session pendant que le runner code ailleurs.
+
+- Au démarrage, le hook `SessionStart` affiche ce qui tourne et la file en attente.
+- Un brainstorm n'écrit rien tant que l'utilisateur ne l'a pas demandé (circuit Décision).
+- Ce que le PM peut toucher dépend de l'état :
+
+| État | Le PM peut |
+|---|---|
+| backlog | tout : créer, modifier, supprimer |
+| ready, pas encore prise | modifier avec accord ; le runner prend la nouvelle version |
+| in-progress, review | rien directement ; proposer de l'arrêter, le runner la met en `blocked`, le PM la corrige, elle repart |
+| done | rien ; une correction devient une nouvelle tâche |
+
+- Le PM écrit sur la branche d'intégration **uniquement** dans le dossier des tâches : seule
+  exception au hook « la branche d'abord ».
+
+## 8. Ne pas avoir à retenir les commandes
+
+- Chaque étape se termine en donnant **la commande suivante à taper** (relais explicite).
+- `/agentic:help` liste les commandes et dit laquelle sert maintenant, d'après l'état du
+  projet (file en attente, tâche en cours, tâche prête).
+- Le hook `SessionStart` termine l'état du projet par la même ligne « Maintenant : … ».
+- Décrire ce qu'on veut suffit : les skills se déclenchent sur leur description.
+
+## 9. Traçabilité
+
+| Trace | Contient | Où |
+|---|---|---|
+| Tâche | quoi, critères, preuves, livré | `<tasks_dir>/TASK-*.md` |
+| File de décisions | ce qui attend l'utilisateur | `<tasks_dir>/QUEUE.md` |
+| Journal de décisions | contexte, alternatives, justification, réversibilité ; le plus récent en haut | paramètre du projet hôte |
+| Retours de revue | symptôme, cause, correctif, critère de validation | dans la tâche, section revue |
+| Commits | quoi et pourquoi, une modification logique chacun | git |

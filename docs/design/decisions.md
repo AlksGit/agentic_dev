@@ -1,0 +1,119 @@
+# Journal de décisions
+
+Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
+Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
+
+## D-016 · Les commandes se découvrent, elles ne s'apprennent pas — proposée
+- **Contexte** : l'utilisateur oublie les noms des commandes.
+- **Justification** : relais explicite en fin d'étape, `/agentic:help` qui dit quoi faire
+  maintenant, même ligne au démarrage de session. Rien à mémoriser.
+- **Réversibilité** : facile.
+
+## D-015 · Paramètres du projet dans `.claude/agentic.json` — proposée
+- **Contexte** : hooks et runner doivent lire branche d'intégration, dossier des tâches,
+  commande de check.
+- **Alternatives** : bloc dans le `CLAUDE.md` hôte ; `userConfig` du plugin.
+- **Justification** : un script lit du JSON sans interpréter de prose ; `userConfig` est rangé
+  côté utilisateur alors que ces valeurs sont propres au projet.
+- **Réversibilité** : facile.
+
+## D-014 · Dépôt sur GitHub, projets hôtes sur GitHub et GitLab, un seul utilisateur — proposée
+- **Contexte** : projets personnels sur GitHub, professionnels sur GitLab, en nombre égal.
+  Le système ne sert qu'à son auteur.
+- **Justification** : les leçons partent toujours par `gh` vers ce dépôt ; la CI des projets
+  hôtes a deux modèles ; les préférences personnelles sont le défaut, sans couche de style à
+  part.
+- **Réversibilité** : facile (changer d'hébergeur change l'outil d'envoi et la CI de ce dépôt).
+
+## D-013 · Les leçons remontent par issue, et arrivent par release — proposée
+- **Contexte** : une leçon apprise dans un projet doit profiter aux autres.
+- **Alternatives** : chaque projet modifie sa copie ; pull request directe depuis le projet ;
+  notification à chaque issue.
+- **Justification** : l'issue garde la trace et laisse relire avant d'intégrer ; les autres
+  projets ne reçoivent que du relu et versionné. Aucun hook « plugin mis à jour » n'existe :
+  `SessionStart` compare les versions et affiche le CHANGELOG.
+- **Réversibilité** : facile.
+
+## D-012 · Installation par marketplace git et skills `init` / `migrate` — proposée
+- **Contexte** : projets neufs et projets qui ont déjà leur système d'agents.
+- **Alternatives** : cloner ce dépôt dans chaque projet ; script d'installation externe.
+- **Justification** : la marketplace gère version, cache et mise à jour (`autoUpdate` à
+  activer, désactivé par défaut pour une marketplace tierce). La doc n'offre rien pour copier
+  des fichiers dans le projet : une skill interactive le fait, et peut interviewer.
+- **Réversibilité** : moyenne.
+
+## D-011 · Seuls les processus du dépôt principal écrivent dans la file — proposée
+- **Contexte** : les sessions du runner travaillent dans des worktrees, donc sur des copies.
+- **Alternatives** : chaque session écrit dans la file ; un service central.
+- **Justification** : une question écrite dans un worktree n'est lue par personne. Un seul
+  lieu d'écriture évite aussi les conflits entre sessions parallèles.
+- **Réversibilité** : facile.
+
+## D-010 · Le PM écrit les tâches sur la branche d'intégration — proposée
+- **Contexte** : brainstormer et créer des tâches pendant que le runner tourne.
+- **Alternatives** : une branche par modification de backlog ; backlog hors git.
+- **Justification** : le runner lit les tâches sur l'intégration ; une branche par édition de
+  backlog serait de la friction pure. L'exception au hook est limitée au dossier des tâches.
+- **Réversibilité** : facile.
+
+## D-009 · File de décisions dans un fichier, dépilée par `/agentic:decide` — proposée
+- **Contexte** : en `claude -p`, l'outil de question est indisponible ; l'utilisateur répond
+  quand il a le temps.
+- **Alternatives** : questions bloquantes dans la session ; notifications seules ; issues.
+- **Justification** : un fichier se lit et s'édite partout, survit aux sessions, et la skill
+  offre le confort des questions à choix. Validé par l'utilisateur sur la simulation.
+- **Réversibilité** : facile.
+
+## D-008 · Un runner externe, une session `claude -p` par tâche — proposée
+- **Contexte** : enchaîner des tâches sans que l'utilisateur relance chaque session.
+- **Alternatives** : une longue session qui enchaîne ; subagents en arrière-plan ; tâches
+  planifiées dans le cloud.
+- **Justification** : contexte neuf par tâche, budget borné par tâche, indépendant de la
+  session de l'utilisateur, parallélisable par worktree. Lancé dans un terminal à part,
+  accepté par l'utilisateur.
+- **Réversibilité** : moyenne (le format de résultat des sessions en dépend).
+
+## D-007 · Critères d'acceptation obligatoires, avec méthode de vérification — proposée
+- **Contexte** : demande de l'utilisateur : une tâche n'est valide que si ses critères le sont.
+- **Alternatives** : DoD seule ; critères libres.
+- **Justification** : un critère avec méthode peut être vérifié par un outil ou par quelqu'un
+  d'autre que le dev ; le dev ne coche jamais ses propres critères.
+- **Réversibilité** : facile.
+
+## D-006 · « Prête ? » et « Conception » fusionnées en « Cadrage » — proposée
+- **Contexte** : frontière jugée trop mince par l'utilisateur.
+- **Justification** : une seule validation au lieu de deux, sans perte d'information.
+- **Réversibilité** : facile.
+
+## D-005 · Pas de plan mode — proposée
+- **Contexte** : l'utilisateur travaille uniquement en mode auto et ne veut pas basculer.
+- **Alternatives** : basculer en plan mode au cadrage.
+- **Justification** : un subagent en lecture seule explore, une question valide. Même garantie,
+  sans changement de mode.
+- **Réversibilité** : facile.
+
+## D-004 · Trois niveaux d'autonomie et une liste « jamais seul » — proposée
+- **Justification** : l'utilisateur choisit où il intervient ; certaines actions restent
+  humaines quel que soit le niveau.
+- **Réversibilité** : facile.
+
+## D-003 · Modèle de tâche inspiré d'un système « un fichier par tâche », allégé — proposée
+- **Contexte** : comparaison d'un backlog en un seul fichier et d'un système complet jugé trop
+  lourd.
+- **Justification** : on garde un fichier par tâche, un index généré, des états, DoR/DoD, une
+  section « Livré », et des décisions qui ont toujours une sortie. On laisse le reste.
+- **Réversibilité** : moyenne.
+
+## D-002 · Rôles interactifs en skills, isolement en subagents — proposée
+- **Contexte** : agent « persona » portant des skills, ou agent = skill.
+- **Justification** : un subagent ne peut pas poser de questions et ne voit pas la
+  conversation ; il ne vaut que là où l'isolement rapporte (revue, status, exploration).
+- **Réversibilité** : moyenne.
+
+## D-001 · Livrer sous forme de plugin Claude Code — proposée
+- **Contexte** : aujourd'hui on copie des fichiers à la main et les variantes divergent.
+- **Alternatives** : copie de `.claude/` ; sous-module git.
+- **Justification** : version, installation et mise à jour gérées ; espace de noms des
+  commandes. Ce que le plugin ne peut pas livrer (permissions, `CLAUDE.md`) passe par
+  `/agentic:init`.
+- **Réversibilité** : moyenne.

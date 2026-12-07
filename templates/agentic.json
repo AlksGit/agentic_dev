@@ -1,0 +1,11 @@
+{
+  "integration_branch": "dev",
+  "tasks_dir": "tasks",
+  "decisions_log": "docs/decisions.md",
+  "check_command": "pytest -q",
+  "build_command": "",
+  "generated_paths": [],
+  "autonomy_level": 1,
+  "runner_budget": { "max_turns": 40, "max_usd": 3 },
+  "private_names": []
+}

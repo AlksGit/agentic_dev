@@ -1,0 +1,10 @@
+# Variantes sources : copiées depuis de vrais projets, elles contiennent des noms et du contenu
+# de ces projets. Matériau d'étude local uniquement, jamais versionné.
+docs/claude/
+
+# Réglages locaux Claude Code (permissions propres à une machine)
+**/.claude/settings.local.json
+CLAUDE.local.md
+
+# Python
+__pycache__/
