@@ -1,9 +1,15 @@
-"""agentic command line: task index, task checks, next task id.
+"""agentic command line.
 
 Usage:
-  agentic index            regenerate <tasks_dir>/INDEX.md
-  agentic check [ID ...]   check tasks against the Definition of Ready (all tasks if no id)
-  agentic next-id          print the next free task id
+  agentic index                         regenerate <tasks_dir>/INDEX.md
+  agentic check [ID ...]                check tasks against the Definition of Ready
+  agentic next-id                       print the next free task id
+  agentic start ID [--fix] [--from ID]  claim a ready task, print the branch commands
+  agentic state ID in-progress|review|blocked [--on Q1,Q2]
+  agentic verify [ID]                   run build, check and the criteria commands; tick auto
+  agentic tick ID ACk --by reviewer|user --evidence "..."
+  agentic close ID                      mark done, move to done/, regenerate the index
+  agentic current                       print the task id of the current branch
 Python standard library only.
 """
 import json
@@ -258,6 +264,9 @@ def main(argv):
         if not failed:
             print(f"OK: {len(wanted)} tâche(s) conformes")
         return 1 if failed else 0
+    import agentic_work  # late import: agentic_work imports this module
+    if cmd in agentic_work.COMMANDS:
+        return agentic_work.COMMANDS[cmd](root, cfg, tasks, queue, argv[1:])
     print(f"agentic: unknown command '{cmd}'. See: agentic help", file=sys.stderr)
     return 2
 

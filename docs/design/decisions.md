@@ -3,6 +3,25 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-018 · Le cycle d'une tâche passe par des commandes, pas par l'édition à la main — proposée
+- **Contexte** : « le dev ne coche jamais ses critères » restait de la prose.
+- **Justification** : `agentic start` refuse une tâche non prête ; `agentic verify` est seul à
+  cocher les critères `auto` et écrit la preuve ; `agentic tick` refuse le dev et exige une
+  preuve ; `agentic state … review` refuse sans vérification verte ; `agentic close` refuse un
+  critère ouvert. Le hook `Stop` ne bloque qu'une tâche en revue dont le code a changé depuis
+  la dernière vérification verte : le dev peut s'arrêter pour parler pendant le travail.
+- **Réversibilité** : moyenne.
+
+## D-017 · Le dev merge, mais seulement après ton accord, redemandé par le hook — proposée
+- **Contexte** : le socle disait « le dev ne merge jamais » ; il faut pourtant que quelqu'un
+  merge au niveau 1.
+- **Alternatives** : une commande `/agentic:merge` à part ; le reviewer merge.
+- **Justification** : l'intention de la règle est « jamais sans accord ». `guard_git` répond
+  `ask` à tout merge ou push vers l'intégration : la demande de permission est l'accord, une
+  fois par merge. En `claude -p`, la même demande est refusée : le runner ne merge pas seul
+  par ce chemin.
+- **Réversibilité** : facile.
+
 ## D-016 · Les commandes se découvrent, elles ne s'apprennent pas — proposée
 - **Contexte** : l'utilisateur oublie les noms des commandes.
 - **Justification** : relais explicite en fin d'étape, `/agentic:help` qui dit quoi faire
