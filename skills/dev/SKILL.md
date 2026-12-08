@@ -86,8 +86,9 @@ worktree, on its branch, and the task is already in-progress.
   push: the runner does, after the user's go.
 - The prompt may add what happened since the last session (an answer, a refusal, a failed
   check after merge): act on it first.
-- Do Build, Verify and Review as above. A second refused review: stop, and ask through the
-  result line. Stop before Accepted: the runner asks the user for the `humain` criteria.
+- Do Build, Verify and Review as above. Commit each step that passes: your turns are
+  bounded, and a session that runs out is continued by a new one from the branch. A second
+  refused review: stop, and ask through the result line. Stop before Accepted: the runner asks the user for the `humain` criteria.
 - Your last line is exactly one of:
   - `AGENTIC-RESULT: delivered`: review accepted, verification green, everything committed.
   - `AGENTIC-RESULT: blocked | <question> | <option, recommended first> | <option>`: a

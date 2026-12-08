@@ -32,14 +32,16 @@ SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "agentic.py")
 WORKTREES = ".claude/worktrees"
 CONTROL = "_integration"
 RESULT_RE = re.compile(r"^\s*AGENTIC-RESULT:\s*(delivered|blocked|failed)\b[ \t]*\|?(.*)$", re.M)
-YES_RE = re.compile(r"^\s*(1\b|valid|oui|ok\b|yes|go\b|merge|relanc)", re.I)
+YES_RE = re.compile(r"^\s*(1\b|valid|oui|ok\b|yes|go\b|merge|relanc|continu)", re.I)
 DATE_RE = re.compile(r"\s*\(\d{4}-\d\d-\d\d \d\d:\d\d\)\s*$")
 ACTIVE = ("running", "resume", "deliver", "merging", "waiting", "asking")
 
 USAGE = """usage: agentic run [options]
   --parallel N       sessions at the same time (default runner_parallel, else 1)
   --level 1|2        autonomy level, overrides autonomy_level (2: merge without asking)
-  --max-turns N      per session (default runner_budget.max_turns, else 40)
+  --max-turns N      per session (default runner_budget.max_turns, else 40); a session that
+                     runs out mid-work is continued by a new one, without asking
+  --task-budget X    $ per task over all its sessions before asking (runner_budget.task_max_usd, 15)
   --budget USD       per session (default runner_budget.max_usd, else 3)
   --max-sessions N   sessions in a row without progress before asking the user (default 4)
   --model M          model of the sessions
@@ -258,6 +260,7 @@ class Runner:
         self.max_turns = opt(args, "--max-turns", budget.get("max_turns", 40), int)
         self.budget = opt(args, "--budget", budget.get("max_usd", 3), float)
         self.max_sessions = opt(args, "--max-sessions", 4, int)
+        self.task_budget = opt(args, "--task-budget", budget.get("task_max_usd", 15), float)
         self.model = opt(args, "--model", "")
         self.poll = opt(args, "--poll", 15, float)
         self.once = "--once" in args
@@ -580,6 +583,13 @@ class Runner:
                      ["Relancer pour une session (recommandé si le constat est clair)",
                       "Je reprends la main (/agentic:dev)"], "failure")
             return
+        if st.get("cost_usd", 0) >= self.task_budget and not st.get("budget_ok"):
+            self.ask(tid, st, "E", f"{tid} : {st['cost_usd']:.2f} $ dépensés, plafond de la tâche "
+                                   f"{self.task_budget:g} $. Continuer ?",
+                     f"branche {st['branch']} ; {st['sessions']} sessions ; plafond : runner_budget.task_max_usd",
+                     ["Continuer jusqu'au bout de la tâche", "Je reprends la main (/agentic:dev)"], "budget")
+            return
+        st["head_before"] = git(self.wt(st), "rev-parse", "HEAD")[1]
         n = st["sessions"] + 1
         session = Session(self, tid, self.wt(st), n, self.prompt(tid, st))
         st.update(status="running", sessions=n, stalled=st.get("stalled", 0) + 1)
@@ -609,6 +619,20 @@ class Runner:
             question = parts[0] if parts else "question sans texte"
             self.ask(tid, st, "D", f"{tid} : {question}", f"branche {st['branch']}", parts[1:] or ["(réponse libre)"],
                      "decision")
+        elif (s.subtype or "").startswith("error_max") and not s.error:
+            # Out of turns or budget mid-work: not a failure, the next session continues. Going
+            # in circles is still caught: without new work, stalled keeps growing to the limit.
+            moved = (git(self.wt(st), "rev-parse", "HEAD")[1] != st.get("head_before")
+                     or bool(git(self.wt(st), "status", "--porcelain", "--untracked-files=no")[1]))
+            if moved:
+                st["stalled"] = 0
+            limit = "turns" if "turns" in s.subtype else "budget"
+            st.update(status="resume", note=self.with_user(
+                st, f"The previous session ran out of {limit} ({s.turns} turns, {s.cost:.2f} $) before "
+                    "finishing. Read the branch (git log, git status) and the task file, then continue "
+                    "where it stopped. Commit each step that passes."))
+            self.say(f"limite de {'tours' if limit == 'turns' else 'budget'} de la session atteinte"
+                     f"{'' if moved else ', sans avancée'} : nouvelle session", tid)
         else:
             st["last_failure"] = rest
             self.ask(tid, st, "E", f"{tid} : la session a échoué. Relancer ?",
@@ -642,6 +666,9 @@ class Runner:
             st.update(status="resume", approved=False,
                       note=f"The user refused the delivery ({qid}): {answer}. Set the task back to "
                            "in-progress with `agentic state`, fix it, verify, and get a new review.")
+        elif kind == "budget" and yes:
+            st.update(status="resume", budget_ok=True, note=f"The user lets you go on past the task budget "
+                                                              f"({qid}): {answer}. Continue.")
         elif yes:
             st.update(status="resume", note=f"The user relaunched you ({qid}): {answer}. "
                                              f"Previous stop: {st.get('last_failure') or '—'}")

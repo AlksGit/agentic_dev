@@ -121,6 +121,31 @@ class Fixes(RunnerTest):
         self.assertEqual((state["TASK-001"]["sessions"], state["TASK-001"]["waiting_on"]), (2, "E1"), self.out)
         self.assertIn("## E1 · TASK-001 : 2 sessions de suite sans progrès. Relancer ?", self.read("tasks/QUEUE.md"))
 
+    def test_a_session_out_of_turns_is_continued_without_asking(self):
+        self.task("001", mode="long")
+        self.commit()
+        state = self.run_once("--level", "2")
+        self.assertEqual((state["TASK-001"]["status"], state["TASK-001"]["sessions"]), ("merged", 2), self.out)
+        self.assertNotIn("## E", self.read("tasks/QUEUE.md"))
+        self.assertIn("ran out of turns", self.notes("TASK-001", 2)[0])
+
+    def test_out_of_turns_without_progress_still_asks(self):
+        self.task("001", mode="spin")
+        self.commit()
+        state = self.run_once("--level", "2", "--max-sessions", "3")
+        self.assertEqual((state["TASK-001"]["sessions"], state["TASK-001"]["waiting_on"]), (3, "E1"), self.out)
+        self.assertIn("sans progrès", self.read("tasks/QUEUE.md"))
+
+    def test_the_task_budget_asks_once_then_goes_on(self):
+        self.task("001", mode="long")
+        self.commit()
+        state = self.run_once("--level", "2", "--task-budget", "0.005")
+        self.assertEqual((state["TASK-001"]["sessions"], state["TASK-001"]["waiting_on"]), (1, "E1"), self.out)
+        self.assertIn("plafond de la tâche 0.005 $. Continuer ?", self.read("tasks/QUEUE.md"))
+        self.answer("E1", "Continuer jusqu'au bout de la tâche")
+        state = self.run_once("--level", "2", "--task-budget", "0.005")
+        self.assertEqual(state["TASK-001"]["status"], "merged", self.out)
+
     def test_relaunch_carries_the_users_words(self):
         self.task("001", mode="fail")
         self.commit()

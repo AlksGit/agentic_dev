@@ -175,6 +175,10 @@ Boucle (**construit** : `scripts/agentic_run.py`, tests `tests/test_runner.py`) 
    qui passe ses contrôles, ou une réponse de l'utilisateur : reprendre après un refus ou un
    conflit n'est pas tourner en rond. La réponse de l'utilisateur (validation, relance) est
    transmise mot pour mot à la session suivante.
+   Une session qui épuise ses tours ou son budget en plein travail n'est pas un échec : une
+   nouvelle session reprend où elle s'est arrêtée, sans question ; un commit ou une modification
+   sur la branche compte comme un progrès. Au-delà de `runner_budget.task_max_usd` (15 $ par
+   défaut) dépensés sur une tâche, le runner demande une fois avant de continuer.
 6. Un worktree neuf n'a pas les dépendances : `install_command` (`npm ci`…) est lancée à la
    création du worktree d'une tâche, avant les tests d'un merge et avant l'aperçu.
 

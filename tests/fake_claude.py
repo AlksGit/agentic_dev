@@ -7,6 +7,8 @@ the dev skill would in runner mode. What it does is set by a line in the task's 
   fake: fail      stop without a result line, unless relaunched
   fake: shared    deliver, also writing shared.txt, so that two such branches conflict
   fake: broken    claim delivery while the criterion fails, every time
+  fake: long      run out of turns after committing part of the work, then deliver
+  fake: spin      run out of turns without doing anything, every time
 """
 import json
 import os
@@ -29,8 +31,8 @@ def agentic(*args):
     return run(sys.executable, SCRIPT, *args)
 
 
-def finish(result):
-    emit(type="result", subtype="success", result=f"Done.\n{result}", total_cost_usd=0.01, num_turns=3)
+def finish(result, subtype="success"):
+    emit(type="result", subtype=subtype, result=f"Done.\n{result}", total_cost_usd=0.01, num_turns=3)
 
 
 def main():
@@ -43,6 +45,16 @@ def main():
     mode = re.search(r"^fake: (\w+)", text, re.M).group(1)
     if mode == "block" and "Décision" not in text:
         finish("AGENTIC-RESULT: blocked | Thème sombre ou clair ? | Sombre (recommandé) | Clair")
+        return
+    if mode == "spin":
+        finish("", "error_max_turns")
+        return
+    if mode == "long" and "ran out of turns" not in prompt:
+        with open(f"{tid}.part", "w", encoding="utf-8") as f:
+            f.write("half\n")
+        run("git", "add", f"{tid}.part")
+        run("git", "commit", "-q", "-m", f"Start implementing {tid}")
+        finish("", "error_max_turns")
         return
     if mode == "fail" and "relaunched you" not in prompt:
         finish("I could not finish.")
