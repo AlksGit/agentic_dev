@@ -34,8 +34,8 @@ class Preview(RunnerTest):
         with open(os.path.join(agentic_run.runner_dir(self.root), "preview.json"), encoding="utf-8") as f:
             return json.load(f)
 
-    def two_deliveries(self, mode="deliver"):
-        self.setup_preview()
+    def two_deliveries(self, mode="deliver", views="preview.txt"):
+        self.setup_preview(views=views)
         self.task("001", mode=mode, human=True)
         self.task("002", mode=mode, human=True)
         self.commit()
@@ -61,6 +61,15 @@ class Preview(RunnerTest):
         self.assertIn("apart: TASK-002 seule (conflit avec l'aperçu commun)", out)
         self.assertEqual(self.shown("TASK-002", "preview.txt"), "TASK-002.txt")
         self.assertEqual([g["id"] for g in self.report()["groups"]], ["common", "TASK-002"])
+
+    def test_a_branch_apart_is_shown_with_its_own_settings(self):
+        self.two_deliveries(mode="shared")
+        self.answer("V1", "Validé")
+        self.run_once("--level", "2")  # merges TASK-001: TASK-002 now clashes with main itself
+        self.configure(preview_command="python -c \"import sys; sys.exit(3)\"")  # not on TASK-002's branch
+        out = self.preview()[1]
+        self.assertIn("apart: TASK-002 seule (conflit avec main) (.claude/worktrees/TASK-002): OK", out)
+        self.assertEqual(self.report()["groups"][-1]["views"], ["preview.txt"])
 
     def test_rebuilt_from_scratch_once_a_delivery_is_answered(self):
         self.two_deliveries()
@@ -115,8 +124,7 @@ class Page(Preview):
             return e.code, ""
 
     def test_one_page_with_a_tab_per_group_and_view(self):
-        self.two_deliveries(mode="shared")
-        self.configure(preview_open=["preview.txt", "other.txt"])
+        self.two_deliveries(mode="shared", views=["preview.txt", "other.txt"])
         self.preview()
         self.start()
         _, body = self.get("/")
