@@ -8,6 +8,7 @@ pas ce qui existe.
 | [workflow.md](workflow.md) | Le cycle d'une tâche : circuits, étapes, critères d'acceptation, niveaux d'autonomie, file de décisions, runner, travail en parallèle |
 | [architecture.md](architecture.md) | Comment c'est construit : plugin Claude Code, skills, subagents, hooks, permissions, installation dans un projet hôte |
 | [distribution.md](distribution.md) | Installer dans un projet neuf ou migrer un projet existant, mise à jour, remonter une leçon, CI |
+| [board.md](board.md) | Tableau de bord multi-projets : hubs pro et perso, branche d'état, `agentic board`, sélecteur |
 | [skills-catalog.md](skills-catalog.md) | Les skills de savoir-faire tirées des spécialistes et de tes préférences |
 | [decisions.md](decisions.md) | Journal des choix structurants, le plus récent en haut |
 | [open-questions.md](open-questions.md) | Ce que la doc officielle ne tranche pas, à vérifier avant de construire |

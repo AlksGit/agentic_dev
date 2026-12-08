@@ -3,6 +3,51 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-025 · Le runner compte les sessions sans progrès et installe les dépendances — acceptée
+- **Contexte** : à l'essai, une tâche a atteint la limite de 4 sessions alors qu'elle avait
+  livré trois fois (un refus, un conflit de merge), et un merge a échoué faute de dépendances
+  dans le worktree neuf du runner. La réponse de l'utilisateur à la validation s'est perdue.
+- **Alternatives** : relever la limite ; compter seulement les échecs déclarés ; laisser chaque
+  session installer ce qu'il lui faut.
+- **Justification** : la limite sert à repérer une tâche qui tourne en rond. Elle compte les
+  sessions depuis le dernier progrès (livraison qui passe les contrôles, ou réponse de
+  l'utilisateur). `install_command` est un paramètre du projet, lancé dans tout worktree neuf :
+  les tests du merge ne dépendent plus de ce qui traîne ailleurs sur le disque. Les mots de
+  l'utilisateur suivent la tâche jusqu'à la session suivante.
+- **Réversibilité** : facile.
+
+## D-024 · Valider sur un aperçu commun des livraisons en attente — acceptée
+- **Contexte** : à l'essai, `/agentic:decide` demandait de valider à l'œil sans montrer la page,
+  puis une page par tâche ; l'utilisateur veut tout voir d'un coup.
+- **Alternatives** : une page par tâche ; valider dans la branche d'intégration après merge.
+- **Justification** : `agentic preview` merge les livraisons en attente dans un worktree jetable
+  et lance `preview_command` (paramètre du projet) : on voit l'intégration telle qu'elle sera.
+  Une branche en conflit est montrée à part, ce qui annonce le conflit de merge. Chaque
+  critère `humain` porte une ligne « à regarder » écrite par le dev.
+- **Réversibilité** : facile.
+
+## D-023 · Une commande `agentic` dans tout terminal, par un lanceur — acceptée
+- **Contexte** : le runner se lance dans un terminal à part, mais `bin/` du plugin n'est sur le
+  PATH que des commandes de Claude ; le chemin du plugin installé change à chaque version.
+- **Alternatives** : taper le chemin complet ; lancer le runner depuis une session Claude
+  (limite de temps, pas de direct, dépend de la session) ; un alias de shell.
+- **Justification** : `agentic install-cli` copie un lanceur autonome dans `~/.local/bin`
+  (ajouté au PATH utilisateur sous Windows) ; il retrouve le plugin à chaque lancement, donc
+  une mise à jour ne le casse pas. Même chose sous Linux. `/agentic:init` l'installe une fois
+  par machine.
+- **Réversibilité** : facile (supprimer trois fichiers et l'entrée du PATH).
+
+## D-022 · Un tableau de bord multi-projets, hubs pro et perso séparés, état pro via git — acceptée
+- **Contexte** : plusieurs projets en parallèle sur plusieurs machines ; un seul tableau de
+  bord voulu, avec un sélecteur. Projets pro et perso ne doivent pas se mélanger.
+- **Alternatives** : un dossier synchronisé (refusé pour le pro) ; un serveur central (gardé
+  pour plus tard, peut-être sur le NAS perso) ; une instance par projet.
+- **Justification** : une branche `agentic/state` par projet, un commit remplacé, lue par
+  `agentic board` via `git fetch` : rien à héberger, aucun jeton, passe partout où passe git.
+  Le prix : moins d'une minute de retard hors de la machine du runner, vrai direct sur elle.
+  Détail dans [board.md](board.md).
+- **Réversibilité** : facile, le tableau de bord ne lit que l'export et les événements.
+
 ## D-021 · Le runner seul écrit sur l'intégration, par avance rapide — proposée
 - **Contexte** : le runner doit inscrire des questions, merger et clore pendant que
   l'utilisateur travaille dans son checkout, souvent sur cette même branche.

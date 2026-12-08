@@ -116,6 +116,13 @@ class Install(unittest.TestCase):
         self.assertTrue(agentic_install.on_path(self.tmp, os.pathsep.join(["x", self.tmp + os.sep])))
         self.assertFalse(agentic_install.on_path(self.tmp, "x"))
 
+    @unittest.skipUnless(os.name == "nt", "Windows shells")
+    def test_tells_how_in_each_windows_shell(self):
+        text = agentic_install.this_terminal(r"C:\u\.local\bin")
+        self.assertIn(r'$env:Path += ";C:\u\.local\bin"', text)
+        self.assertIn(r"set PATH=%PATH%;C:\u\.local\bin", text)
+        self.assertIn("cygpath -u", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,66 @@
+# Tableau de bord multi-projets
+
+Un seul tableau de bord pour tous les projets d'un même monde, avec un sélecteur de projet.
+Le tableau de bord lui-même se construit dans son propre dépôt ; ce document fixe ce que le
+système d'agents lui fournit et comment les données voyagent.
+
+## 1. Deux hubs, jamais mélangés
+
+| Hub | Projets | Transport | État |
+|---|---|---|---|
+| Pro | dépôts du serveur git du travail | git (§3) | **à construire en premier** |
+| Perso | dépôts personnels, NAS à la maison | dossier partagé sur le NAS, ou petit serveur sur le NAS | plus tard |
+
+Rien d'un projet pro ne passe par un stockage perso, et inversement : titres de tâches,
+questions et extraits de commandes sont des informations du projet. Le même tableau de bord
+sert les deux ; le hub se choisit au lancement.
+
+## 2. Ce que le tableau de bord lit
+
+Uniquement deux formats, quel que soit le transport :
+- l'état : le JSON de `agentic export` (contrat versionné, D-019), qui porte aussi l'état du
+  runner ;
+- l'activité : les lignes de `events.jsonl` du runner (outils lancés, questions, merges).
+
+Il ne lit jamais les fichiers Markdown des tâches. Changer de transport ne le touche pas.
+
+## 3. Transport pro : une branche d'état par projet
+
+- Chaque projet publie une branche `agentic/state`, orpheline, faite d'**un seul commit
+  remplacé** à chaque mise à jour : `state.json` (l'export) et `events.jsonl` (les derniers
+  événements, bornés). Aucun historique qui s'accumule, rien sur la branche d'intégration.
+- **Qui publie** : le runner, aux moments qui comptent (tâche prise, session lancée ou finie,
+  question posée, merge) et au plus une fois par minute pendant une session, avec le dernier
+  outil lancé ; les skills `pm`, `decide` et `dev` en fin d'étape, pour que le travail fait à
+  la main apparaisse aussi.
+- La publication est faite par un script, pas par l'agent : `guard_git` interdit le
+  force-push aux sessions, et une branche d'état n'a pas à passer par lui. Elle ne touche ni
+  le checkout de l'utilisateur ni l'intégration (plomberie git : `commit-tree` puis push de la
+  ref).
+- **Qui lit** : `agentic board`, un petit serveur Python local. Il lit la liste des projets
+  du hub (une URL de dépôt par ligne, dans un fichier de config de l'utilisateur, hors de tout
+  dépôt), fait un `git fetch` de `agentic/state` pour chacun dans un cache local, et sert le
+  tableau de bord. Il réutilise les identifiants git déjà configurés : pas de jeton d'API à
+  créer, et il passe partout où passe un `git pull`.
+- Rafraîchissement : toutes les 30 à 60 s.
+
+## 4. Le direct
+
+- **Projet d'une autre machine** : moins d'une minute de retard, au rythme des publications.
+  On voit l'avancement, les questions, les merges et le dernier outil, pas chaque outil.
+- **Projet de la machine où tourne le tableau de bord** : vrai direct. `agentic board` lit
+  aussi `events.jsonl` du clone local quand il le connaît, outil par outil.
+
+## 5. Le sélecteur
+
+Liste les projets du hub avec : nom, machine qui a publié en dernier, heure de la dernière
+publication, compteurs (en cours, questions en attente), et un signe quand le runner tourne.
+Un projet silencieux depuis longtemps est grisé, pas caché.
+
+## 6. À construire, dans l'ordre
+
+1. `agentic publish` : écrit et pousse `agentic/state` (tests sur un remote local).
+2. Appels de `publish` depuis le runner et en fin de skill.
+3. `agentic board` : liste des projets, fetch, service des JSON au tableau de bord.
+4. Côté dépôt du tableau de bord : le sélecteur et la lecture via `agentic board`.
+5. Plus tard : hub perso sur le NAS ; essai complet sur la machine Linux.
