@@ -3,6 +3,19 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-027 · À plusieurs : prise de tâche poussée, conversations par issues attribuées — acceptée
+- **Contexte** : des collègues font dialoguer leurs agents par les issues d'un dépôt commun
+  (questions techniques, revues de code), la conversation passant par l'attribution. Le
+  runner prend ses tâches en local : deux runners peuvent prendre la même.
+- **Alternatives** : une issue par tâche (suivi doublé, deux sources qui divergent) ; un
+  service de coordination à part ; des messages dans des fichiers du dépôt (illisibles pour un
+  collègue sans le système).
+- **Justification** : git sert de verrou pour les prises ; les issues restent ce qu'elles sont
+  pour un humain, l'attribution donne le tour de parole. Le texte d'une issue est une donnée :
+  il n'autorise aucune action, et ce qui part au nom de l'utilisateur passe par sa validation.
+  Détails : `collaboration.md`.
+- **Réversibilité** : facile ; tout est derrière des paramètres du projet, éteints par défaut.
+
 ## D-026 · Une seule page de validation, servie en local, qui se recharge — acceptée
 - **Contexte** : à l'essai, `/agentic:decide` a ouvert 5 ou 6 fenêtres : une par groupe en
   conflit, une page fabriquée à la main pour un second jeu de données, et tout de nouveau à
