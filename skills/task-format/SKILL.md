@@ -23,6 +23,7 @@ state: backlog
 depends_on: [TASK-011]
 blocked_on: []
 branch:
+owner:
 ---
 ## Contexte
 Pourquoi, en trois lignes. Pourquoi chaque dépendance. Décision d'origine s'il y en a une.
@@ -48,6 +49,10 @@ Pourquoi, en trois lignes. Pourquoi chaque dépendance. Décision d'origine s'il
 | review | verification passed, review running | dev |
 | blocked | waits for the queue entries listed in `blocked_on` | dev, reviewer, runner |
 | done | merged, closed, moved to `done/` | closing step |
+
+`owner`: the git `user.name` of whoever started the task, written by `agentic start`. A task
+owned by someone else is theirs: neither the dev nor the PM changes it, and nobody else starts
+it.
 
 ## Definition of Ready
 

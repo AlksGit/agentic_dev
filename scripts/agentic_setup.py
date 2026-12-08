@@ -2,7 +2,7 @@
 
   agentic setup --integration dev --check "pytest -q" [--tasks-dir tasks]
                 [--decisions-log docs/decisions.md] [--build "..."] [--install "npm ci"] [--level 1]
-                [--preview "cmd that renders what the user looks at"] [--preview-open FILE|URL]
+                [--preview "cmd that renders what the user looks at"] [--preview-open FILE|URL] [--shared-remote NAME]
                 [--ci github|gitlab|none] [--dry-run] [--marketplace|--no-marketplace]
 
 Never overwrites: existing files are kept, settings.json is merged (deny rules and
@@ -81,6 +81,7 @@ def plan(root, args):
                     "check_command": check, "build_command": opt(args, "--build", ""),
                     "install_command": opt(args, "--install", ""),
                     "preview_command": opt(args, "--preview", ""), "preview_open": opt(args, "--preview-open", ""),
+                    "shared_remote": opt(args, "--shared-remote", ""),
                     "autonomy_level": int(opt(args, "--level", "1"))})
         actions.append((".claude/agentic.json", "create", lambda p, c=cfg: dump_json(p, c)))
 

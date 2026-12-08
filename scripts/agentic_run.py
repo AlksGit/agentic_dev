@@ -66,6 +66,11 @@ def git(cwd, *args, timeout=300):
     return out.returncode, (out.stdout + out.stderr).strip()
 
 
+def ancestor(a, b, cwd):
+    """True when commit a is an ancestor of (or equal to) commit b."""
+    return git(cwd, "merge-base", "--is-ancestor", a, b)[0] == 0
+
+
 def runner_dir(root):
     code, out = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
     return os.path.join(out, "agentic", "runner") if code == 0 and out else ""
@@ -239,6 +244,11 @@ class Runner:
         self.refused = {}  # task id -> integration tip when it was refused; retried once it moves
         self.idle_key = None
         self.lock = threading.Lock()
+        # Shared project: claims and merges go to this remote first, so git arbitrates
+        # between the runners of several people (collaboration.md).
+        self.remote = (cfg.get("shared_remote") or "").strip()
+        self.fetched_at = 0.0
+        self.remote_down = False
 
     # ---- output ----------------------------------------------------------------------
 
@@ -295,23 +305,87 @@ class Runner:
             return git(checkout, "merge", "--ff-only", "-q", sha)
         return git(self.root, "update-ref", f"refs/heads/{self.integ}", sha, old)
 
+    # ---- shared remote ------------------------------------------------------------------
+
+    def remote_tip(self):
+        """Fetch the shared integration branch: its sha, or '' when the remote has none yet.
+        Raises Abort('remote: ...') when the remote cannot be reached."""
+        ref = f"refs/remotes/{self.remote}/{self.integ}"
+        code, out = git(self.root, "fetch", "-q", self.remote, f"+refs/heads/{self.integ}:{ref}", timeout=120)
+        if code:
+            if git(self.root, "ls-remote", "--exit-code", "--heads", self.remote, self.integ, timeout=60)[0] == 2:
+                return ""
+            raise Abort(f"remote: {self.remote} unreachable: {tail(out, 2)}")
+        self.fetched_at = time.time()
+        return git(self.root, "rev-parse", ref)[1]
+
+    def refresh(self, every=30):
+        """Bring the local integration branch up to the shared one when it is only behind,
+        so that the next pick sees what others claimed. Diverged: left to transact."""
+        if not self.remote or time.time() - self.fetched_at < every:
+            return
+        try:
+            shared = self.remote_tip()
+        except Abort as e:
+            self.fetched_at = time.time()
+            if not self.remote_down:
+                self.say(f"{e} ; nouvel essai plus tard")
+            self.remote_down = True
+            return
+        if self.remote_down:
+            self.say(f"remote: {self.remote} joignable de nouveau")
+        self.remote_down = False
+        old = self.tip()
+        if shared and shared != old and ancestor(old, shared, self.root):
+            if self.publish(shared, old)[0] == 0:
+                self.emit("integration", label=f"from {self.remote}", sha=shared[:8])
+
     def transact(self, label, op):
-        """Run op(control) on the integration tip and publish its commits.
-        Returns (True, result), or (False, reason) when op aborted or publishing failed."""
+        """Run op(control) on the integration tip and publish its commits: on the shared
+        remote first when there is one (a rejected push means someone else wrote: start over
+        from their state), then locally.
+        Returns (True, result), or (False, reason) when op aborted or publishing failed.
+        Reasons starting with publish:, remote: or shared: are worth retrying later."""
         for _ in range(3):
             old = self.tip()
+            shared = ""
+            if self.remote:
+                try:
+                    shared = self.remote_tip()
+                except Abort as e:
+                    return False, str(e)
             self.sync_control()
+            if shared and not ancestor(shared, old, self.root):
+                code, out = git(self.control, "merge", "--no-edit", "-q", shared)
+                if code:
+                    self.sync_control()
+                    return False, (f"shared: your {self.integ} and {self.remote}/{self.integ} diverge with "
+                                   f"conflicts; merge them yourself: {tail(out, 3)}")
             try:
                 result = op(self.control)
             except Abort as e:
                 self.sync_control()
                 return False, str(e)
             head = git(self.control, "rev-parse", "HEAD")[1]
+            if head == old and (not self.remote or head == shared):
+                return True, result
+            if self.remote and head != shared:
+                code, out = git(self.control, "push", "-q", self.remote, f"{head}:refs/heads/{self.integ}",
+                                timeout=180)
+                if code:
+                    if re.search(r"rejected|fetch first|non-fast-forward|stale info", out):
+                        continue  # someone else published first: redo on top of their work
+                    return False, f"remote: push to {self.remote} failed: {tail(out, 3)}"
             if head == old:
                 return True, result
             code, out = self.publish(head, old)
             if code == 0:
                 self.emit("integration", label=label, sha=head[:8])
+                return True, result
+            if self.remote:  # it is shared already; the local branch catches up in refresh()
+                self.emit("integration", label=f"{label} ({self.remote} only)", sha=head[:8])
+                self.say(f"publié sur {self.remote} ; ta branche {self.integ} locale suivra "
+                         f"quand ton checkout le permettra ({tail(out, 1)})")
                 return True, result
             if self.tip() == old:  # no race: the user's working tree is in the way
                 return False, f"publish: {tail(out, 3)}"
@@ -382,7 +456,7 @@ class Runner:
 
     def claim(self, task):
         def op(c):
-            code, out = cli(c, "start", task.id)
+            code, out = cli(c, "start", task.id, "--pushed-by-caller")
             if code:
                 raise Abort(out)
             branch = re.search(r"branch (\S+) from", out).group(1)
@@ -391,17 +465,19 @@ class Runner:
 
         ok, branch = self.transact(f"start {task.id}", op)
         if not ok:
-            self.refused[task.id] = self.tip()
+            if not branch.startswith(("remote:", "shared:")):  # those pass: try again later
+                self.refused[task.id] = self.tip()
             self.say(f"non prise : {tail(branch, 3)}", task.id)
-            return
+            return False
+        base = git(self.control, "rev-parse", "HEAD")[1]  # the claim, even if only on the remote
         wt = os.path.join(self.wt_root, task.id)
         exists = git(self.root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")[0] == 0
-        args = ["worktree", "add", wt, branch] if exists else ["worktree", "add", "-b", branch, wt, self.integ]
+        args = ["worktree", "add", wt, branch] if exists else ["worktree", "add", "-b", branch, wt, base]
         code, out = git(self.root, *args)
         if code:
             self.refused[task.id] = self.tip()
             self.say(f"worktree impossible : {tail(out, 3)}", task.id)
-            return
+            return False
         code, lines = self.install(wt)
         note = "" if code == 0 else (f"`{self.cfg.get('install_command')}` failed in your worktree: "
                                      f"{tail(chr(10).join(lines))}")
@@ -412,6 +488,7 @@ class Runner:
         self.emit("task_claimed", task.id, title=task.title, branch=branch)
         self.say(f"prise : {task.title} ({branch})", task.id)
         self.save()
+        return True
 
     def install(self, cwd):
         """A fresh worktree has no dependencies: install_command puts them in (npm ci...)."""
@@ -605,7 +682,7 @@ class Runner:
             git(c, "commit", "-q", "-m", f"Close {tid}")
 
         ok, res = self.transact(f"merge {tid}", op)
-        if not ok and str(res).startswith("publish"):
+        if not ok and str(res).startswith(("publish", "remote:", "shared:")):
             st.update(status="merging", retry_at=time.time() + 60)
             self.say(f"merge prêt, publication en attente ({res})", tid)
             return
@@ -636,6 +713,7 @@ class Runner:
                 del self.sessions[tid]
                 self.on_session_end(tid, s)
                 acted = True
+        self.refresh()
         self.sync_control()
         tasks, queue = self.load(self.control)
         for tid, st in list(self.state["tasks"].items()):
@@ -664,7 +742,8 @@ class Runner:
             task = self.pick(tasks, queue)
             if not task:
                 break
-            self.claim(task)
+            if not self.claim(task) and task.id not in self.refused:
+                break  # the remote is out of reach or diverged: try again at the next poll
             st = self.state["tasks"].get(task.id)
             if st and st["status"] == "resume":
                 self.launch(task.id, st)
