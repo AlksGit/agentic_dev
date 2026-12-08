@@ -3,6 +3,19 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-026 · Une seule page de validation, servie en local, qui se recharge — acceptée
+- **Contexte** : à l'essai, `/agentic:decide` a ouvert 5 ou 6 fenêtres : une par groupe en
+  conflit, une page fabriquée à la main pour un second jeu de données, et tout de nouveau à
+  chaque relance. L'utilisateur en veut une.
+- **Alternatives** : une page statique à onglets, rouverte à chaque fois ; laisser la session
+  ouvrir ce qu'elle juge utile.
+- **Justification** : `agentic serve`, un serveur local détaché par projet, sert une page à
+  onglets (une vue par groupe et par entrée de `preview_open`) qui interroge le serveur et se
+  recharge quand l'aperçu change ; `preview --open` n'ouvre le navigateur que si aucun onglet
+  ne la consulte. La session n'ouvre jamais rien elle-même. C'est aussi la première brique
+  d'`agentic board`.
+- **Réversibilité** : facile.
+
 ## D-025 · Le runner compte les sessions sans progrès et installe les dépendances — acceptée
 - **Contexte** : à l'essai, une tâche a atteint la limite de 4 sessions alors qu'elle avait
   livré trois fois (un refus, un conflit de merge), et un merge a échoué faute de dépendances

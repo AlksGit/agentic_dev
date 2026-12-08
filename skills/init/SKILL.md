@@ -43,7 +43,8 @@ through it, on one page. No such output yet: leave both empty; the PM sets them 
 2. Integration branch missing: create it from the current branch.
 3. Run, on the integration branch:
    `agentic setup --integration <b> --check "<cmd>" --install "<cmd>" --ci <github|gitlab|none> --level <n>`
-   plus `--preview "<cmd>" --preview-open <file>` when answered.
+   plus `--preview "<cmd>" --preview-open <file>` when answered. Several views (a normal and
+   a large data set): afterwards, make `preview_open` a list in `.claude/agentic.json`.
    Show its output. It never overwrites; a line saying a file exists is for the user to see.
 4. `agentic index`.
 5. Run the check command once and report the result. Red on an empty project is expected;

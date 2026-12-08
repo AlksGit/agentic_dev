@@ -11,7 +11,8 @@ Usage:
   agentic close ID                      mark done, move to done/, regenerate the index
   agentic current                       print the task id of the current branch
   agentic answer Q "réponse"            record an answer in QUEUE.md, unblock what it frees
-  agentic preview [TASK ...] [--open]   one preview of the deliveries waiting for a validation
+  agentic preview [TASK ...] [--open]   one validation page of the deliveries waiting for the user
+  agentic serve [--port N]              serve that page (started by preview --open)
   agentic export [--out FILE]           project state as JSON (the contract for dashboards)
   agentic setup [options]               install the agentic files in a project (see --help)
   agentic run [options]                 run ready tasks headless, one claude -p each (see --help)
@@ -261,6 +262,9 @@ def main(argv):
     if argv[0] == "run":
         import agentic_run
         return agentic_run.main(root, cfg, argv[1:])
+    if argv[0] == "serve":
+        import agentic_serve
+        return agentic_serve.main(root, cfg, argv[1:])
     tasks_dir = os.path.join(root, cfg.get("tasks_dir", "tasks"))
     tasks = load_tasks(tasks_dir)
     queue = parse_queue(os.path.join(tasks_dir, "QUEUE.md"))

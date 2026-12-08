@@ -1,21 +1,23 @@
-"""agentic preview: one look at every delivery that waits for the user.
+"""agentic preview: every delivery waiting for a validation, on one page that stays open.
 
 Builds .claude/worktrees/_preview from the integration branch, merges into it each task
-branch that waits for a validation (a pending V question naming it), in task order, then
-runs `preview_command` there. The user sees the integration branch as it will be once
-those tasks are merged, on one page. A branch that conflicts with the others is left out of
-it and previewed alone, in its own worktree, and the report says so.
+branch that waits for a validation (a pending V question naming it), in task order, runs
+`install_command` then `preview_command` there. A branch that conflicts with the others is
+left out and previewed alone, in its own worktree. `preview_open` names what to look at: one
+file or URL, or a list of them (several views, as a normal and a large fixture).
 
-The merges happen on a detached HEAD in a throwaway worktree: nothing is published.
+The result is one validation page, served by agentic_serve on 127.0.0.1: a tab per view,
+the questions on the side. `--open` starts the server if needed and opens the page only when
+no browser tab shows it yet; an open tab reloads by itself. Nothing is published: the merges
+happen on a detached HEAD in a throwaway worktree.
 """
+import datetime
+import json
 import os
-import subprocess
-import sys
-import webbrowser
 
 import agentic as core
 import agentic_work as work
-from agentic_run import WORKTREES, exclude_worktrees, git
+from agentic_run import WORKTREES, exclude_worktrees, git, runner_dir
 
 NAME = "_preview"
 
@@ -34,18 +36,11 @@ def waiting_validation(tasks, queue):
     return sorted(out)
 
 
-def target(cwd, cfg):
-    value = (cfg.get("preview_open") or "").strip()
-    if not value:
-        return ""
-    if "://" in value:
-        return value
-    return os.path.normpath(os.path.join(cwd, value))
-
-
-def render(cwd, cfg):
-    code, lines = work.run_shell(cfg["preview_command"], cwd)
-    return code, lines
+def views_of(cfg):
+    """preview_open as a list: '' -> [], 'a.html' -> ['a.html'], [...] -> [...]."""
+    value = cfg.get("preview_open") or []
+    items = [value] if isinstance(value, str) else list(value)
+    return [v.strip() for v in items if v and v.strip()]
 
 
 def reset_worktree(root, path, integration):
@@ -60,81 +55,80 @@ def reset_worktree(root, path, integration):
     git(path, "clean", "-fdq")
 
 
+def render(cwd, cfg):
+    """install_command then preview_command, in cwd. Returns (ok, last lines)."""
+    for cmd in (cfg.get("install_command"), cfg.get("preview_command")):
+        if cmd:
+            code, lines = work.run_shell(cmd, cwd)
+            if code:
+                return False, [f"`{cmd}` failed"] + lines[-8:]
+    return True, []
+
+
+def report_path(root):
+    d = runner_dir(root)
+    return os.path.join(d, "preview.json") if d else ""
+
+
 def build(root, cfg, tasks, queue, only=None):
-    """Return a report dict; never raises for a conflict or a failing preview command."""
+    """Build the previews and return the report (also saved for the server)."""
     pending = [p for p in waiting_validation(tasks, queue) if not only or p[0] in only]
-    report = {"tasks": [p[0] for p in pending], "included": [], "apart": [], "ok": False, "open": "",
-              "path": "", "output": []}
-    if not cfg.get("preview_command"):
-        report["output"] = ["preview_command is empty in .claude/agentic.json"]
-        return report
-    if not pending:
-        return report
-    exclude_worktrees(root)
-    path = os.path.join(root, *WORKTREES.split("/"), NAME)
-    reset_worktree(root, path, work.integration(cfg))
-    for tid, branch, _ in pending:
-        code, _ = git(path, "-c", "user.name=agentic", "-c", "user.email=agentic@localhost",
-                      "merge", "--no-ff", "--no-edit", "-q", branch)
-        if code:
-            git(path, "merge", "--abort")
-            report["apart"].append({"task": tid, "branch": branch})
-        else:
-            report["included"].append(tid)
-    install = cfg.get("install_command")
-    code, lines = work.run_shell(install, path) if install else (0, [])
-    if code == 0:
-        code, lines = render(path, cfg)
-    report.update(ok=code == 0, open=target(path, cfg), path=path, output=lines[-8:])
-    for item in report["apart"]:
-        own = os.path.join(root, *WORKTREES.split("/"), item["task"])
-        if os.path.isdir(own):
-            code, lines = render(own, cfg)
-            item.update(ok=code == 0, open=target(own, cfg), output=lines[-4:])
-        else:
-            item.update(ok=False, open="", output=[f"no worktree for {item['task']}"])
+    integration = work.integration(cfg)
+    report = {"built": datetime.datetime.now().isoformat(timespec="seconds"), "integration": integration,
+              "views": views_of(cfg), "groups": [], "questions": [],
+              "configured": bool(cfg.get("preview_command"))}
+    for tid, _, qid in pending:
+        entry = queue[qid]
+        report["questions"].append({"id": qid, "task": tid, "question": entry["question"],
+                                    "context": entry["context"], "options": entry["options"]})
+    if pending and report["configured"]:
+        exclude_worktrees(root)
+        path = os.path.join(root, *WORKTREES.split("/"), NAME)
+        reset_worktree(root, path, integration)
+        included, apart = [], []
+        for tid, branch, _ in pending:
+            code, _ = git(path, "-c", "user.name=agentic", "-c", "user.email=agentic@localhost",
+                          "merge", "--no-ff", "--no-edit", "-q", branch)
+            if code:
+                git(path, "merge", "--abort")
+                apart.append(tid)
+            else:
+                included.append(tid)
+        ok, output = render(path, cfg)
+        report["groups"].append({"id": "common", "label": f"{integration} + {', '.join(included) or '—'}",
+                                 "tasks": included, "dir": path, "ok": ok, "output": output, "apart": False})
+        for tid in apart:
+            own = os.path.join(root, *WORKTREES.split("/"), tid)
+            ok, output = render(own, cfg) if os.path.isdir(own) else (False, [f"no worktree for {tid}"])
+            report["groups"].append({"id": tid, "label": f"{tid} seule (conflit avec l'aperçu commun)",
+                                     "tasks": [tid], "dir": own, "ok": ok, "output": output, "apart": True})
+    path = report_path(root)
+    if path:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
+        os.replace(path + ".tmp", path)
     return report
-
-
-def open_target(value):
-    if not value:
-        return
-    if "://" in value:
-        webbrowser.open(value)
-    elif os.name == "nt":
-        os.startfile(value)  # noqa: the default application, as a double click would
-    elif sys.platform == "darwin":
-        subprocess.Popen(["open", value])
-    else:
-        subprocess.Popen(["xdg-open", value], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def cmd_preview(root, cfg, tasks, queue, args):
     only = [a for a in args if a.startswith("TASK-")]
     report = build(root, cfg, tasks, queue, only)
-    if not report["tasks"]:
+    if not report["questions"]:
         print("preview: no delivery waits for a validation")
         return 0
-    if not cfg.get("preview_command"):
+    if not report["configured"]:
         print("preview: no preview_command in .claude/agentic.json; look in each task's worktree:")
-        for tid in report["tasks"]:
-            print(f"  {tid}: {WORKTREES}/{tid}")
+        for q in report["questions"]:
+            print(f"  {q['task']}: {WORKTREES}/{q['task']}")
         return 1
-    rel = os.path.relpath(report["path"], root).replace("\\", "/")
-    print(f"preview: {rel} = {work.integration(cfg)} + {', '.join(report['included']) or 'nothing'}")
-    print(f"  `{cfg['preview_command']}`: {'OK' if report['ok'] else 'FAILED'}")
-    if not report["ok"]:
-        for line in report["output"]:
+    for g in report["groups"]:
+        rel = os.path.relpath(g["dir"], root).replace("\\", "/")
+        print(f"{'apart' if g['apart'] else 'preview'}: {g['label']} ({rel}): {'OK' if g['ok'] else 'FAILED'}")
+        for line in g["output"]:
             print(f"    {line}")
-    if report["open"]:
-        print(f"  open: {report['open']}")
-    for item in report["apart"]:
-        print(f"apart (conflicts with the preview): {item['task']}"
-              + (f", open: {item['open']}" if item.get("open") else f", {item['output'][-1:]}"))
     if "--open" in args:
-        if report["ok"]:
-            open_target(report["open"])
-        for item in report["apart"]:
-            if item.get("ok"):
-                open_target(item["open"])
-    return 0 if report["ok"] else 1
+        import agentic_serve
+        url, opened = agentic_serve.show(root, cfg)
+        print(f"page: {url} ({'opened' if opened else 'already open, it reloads by itself'})")
+    return 0 if all(g["ok"] for g in report["groups"]) else 1
