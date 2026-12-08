@@ -29,6 +29,11 @@ def load_json(path):
         return json.load(f)
 
 
+def write_text(path, text):
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
 def dump_json(path, data):
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
@@ -91,7 +96,7 @@ def plan(root, args):
                          (f"{tasks}/done/.gitkeep", ""),
                          (log, "# Journal de décisions\n\nLe plus récent en haut.\n")):
         if not os.path.exists(os.path.join(root, rel)):
-            actions.append((rel, "create", lambda p, c=content: open(p, "w", encoding="utf-8", newline="\n").write(c)))
+            actions.append((rel, "create", lambda p, c=content: write_text(p, c)))
 
     claude_md = os.path.join(root, "CLAUDE.md")
     line = CLAUDE_LINE.format(tasks=tasks)
@@ -99,7 +104,7 @@ def plan(root, args):
     if "agentic" not in existing:
         new = (existing.rstrip("\n") + "\n\n" if existing else "# CLAUDE.md\n\n") + line + "\n"
         actions.append(("CLAUDE.md", "append" if existing else "create",
-                        lambda p, c=new: open(p, "w", encoding="utf-8", newline="\n").write(c)))
+                        lambda p, c=new: write_text(p, c)))
 
     ci_files = {"github": (".github/workflows/agentic-check.yml", "ci-github.yml"),
                 "gitlab": (".gitlab-ci.yml", "ci-gitlab.yml")}
@@ -109,7 +114,7 @@ def plan(root, args):
         if not os.path.exists(path):
             text = open(os.path.join(TEMPLATES, src), encoding="utf-8").read()
             text = text.replace("{{CHECK}}", check).replace("{{BRANCH}}", integration)
-            actions.append((rel, "create", lambda p, c=text: open(p, "w", encoding="utf-8", newline="\n").write(c)))
+            actions.append((rel, "create", lambda p, c=text: write_text(p, c)))
         elif "agentic-check" not in open(path, encoding="utf-8").read():
             actions.append((rel, "exists: add the check by hand", None))
     return actions

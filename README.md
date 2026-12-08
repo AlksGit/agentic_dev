@@ -55,7 +55,7 @@ Pas besoin de les retenir : `/agentic:help` les liste et dit laquelle sert maint
 | `/agentic:status` | où on en est |
 | `/agentic:orchestrator` | travail sans code |
 | `/agentic:retro`, `/agentic:lesson` | tirer et remonter une leçon |
-| `agentic run` (terminal) | enchaîner les tâches prêtes |
+| runner (second terminal) | enchaîner les tâches prêtes ; `/agentic:help` donne la commande exacte |
 
 ## Ce que fait `guard_git`
 

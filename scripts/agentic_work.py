@@ -404,12 +404,9 @@ EXPORT_VERSION = 1
 
 def export_state(root, cfg, tasks, queue):
     """The contract read by dashboards. Additive changes only; bump EXPORT_VERSION otherwise."""
-    pending = {k for k, v in queue.items() if not v["answer"]}
-    by_id = {t.id: t for t in tasks}
     out_tasks = []
     for t in tasks:
-        waits = [d for d in t.depends_on if by_id.get(d) and by_id[d].state != "done"]
-        waits += [q for q in t.blocked_on if q in pending]
+        waits = core.waits_for(t, tasks, queue)
         out_tasks.append({
             "id": t.id, "title": t.title, "state": t.state,
             "depends_on": t.depends_on, "blocked_on": t.blocked_on, "waits_for": waits,
@@ -421,9 +418,12 @@ def export_state(root, cfg, tasks, queue):
         })
     out_queue = [{"id": k, "question": v["question"], "answered": bool(v["answer"]), "answer": v["answer"],
                   "unblocks": v["unblocks"], "asked": v["asked"], "context": v["context"],
-                  "options": v["options"], "blocks": [t.id for t in tasks if k in t.blocked_on]}
+                  "options": v["options"],
+                  "blocks": [t.id for t in tasks if k in t.blocked_on or t.id in core.unblocks_of(v)]}
                  for k, v in queue.items()]
     _, head = git(root, "rev-parse", "--short", "HEAD")
+    import agentic_run  # late import: agentic_run imports this module
+    runner = agentic_run.load_state(root)
     return {
         "version": EXPORT_VERSION,
         "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
@@ -435,6 +435,9 @@ def export_state(root, cfg, tasks, queue):
         "counts": {s: sum(1 for t in tasks if t.state == s) for s in core.STATES},
         "tasks": out_tasks,
         "queue": out_queue,
+        # What the runner is doing; its live feed is the JSON Lines file at events_path.
+        "runner": {"tasks": runner.get("tasks", {}), "updated": runner.get("updated", ""),
+                   "events_path": agentic_run.events_path(root)},
     }
 
 

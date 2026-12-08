@@ -29,8 +29,7 @@ Talk to the user in French, short; code, comments, identifiers and commits in En
   in English, what and why.
 - Stay in scope. Anything else you notice goes in your final report as a suggestion.
 - Never guess a requirement or an API: read the code, the docs, `--help`; else ask the user
-  with AskUserQuestion, recommended option first. If you cannot ask (headless run), end with a
-  line `QUESTION: <question, options, recommendation>` and leave the task in-progress.
+  with AskUserQuestion, recommended option first. In runner mode, end with a `blocked` result.
 - A hook or a rule blocks you: say which and why; never work around it.
 - Two failures for the same reason: change the method, do not retune the same approach.
 - Generated files change only through their script.
@@ -70,6 +69,23 @@ Talk to the user in French, short; code, comments, identifiers and commits in En
 5. Push the integration branch only if the user asks; the guard asks again.
 
 At autonomy level 0, also ask before creating the branch and before each commit.
+
+## Runner mode
+
+When the prompt says you were launched by `agentic run`, you are headless in the task's own
+worktree, on its branch, and the task is already in-progress.
+- Skip Start steps 3 and 4. Never run `agentic start`, never check out another branch.
+- Nobody can answer you: no AskUserQuestion. Never write `QUEUE.md`, never merge, close or
+  push: the runner does, after the user's go.
+- The prompt may add what happened since the last session (an answer, a refusal, a failed
+  check after merge): act on it first.
+- Do Build, Verify and Review as above. A second refused review: stop, and ask through the
+  result line. Stop before Accepted: the runner asks the user for the `humain` criteria.
+- Your last line is exactly one of:
+  - `AGENTIC-RESULT: delivered`: review accepted, verification green, everything committed.
+  - `AGENTIC-RESULT: blocked | <question> | <option, recommended first> | <option>`: a
+    choice only the user can make. Commit your work first; the runner writes the question.
+  - `AGENTIC-RESULT: failed | <what stops you, in one line>`.
 
 ## End
 

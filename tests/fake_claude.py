@@ -1,0 +1,74 @@
+"""Stands in for `claude -p` in the runner tests.
+
+Reads the prompt on stdin and acts on the task named there, in the current worktree, as
+the dev skill would in runner mode. What it does is set by a line in the task's Contexte:
+  fake: deliver   commit a file, verify, go to review, record an accepted review
+  fake: block     ask a question, unless the Contexte already holds a Décision
+  fake: fail      stop without a result line, unless relaunched
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+SCRIPT = os.environ["AGENTIC_SCRIPT"]
+
+
+def emit(**event):
+    print(json.dumps(event), flush=True)
+
+
+def run(*args):
+    return subprocess.run(list(args), capture_output=True, text=True, encoding="utf-8")
+
+
+def agentic(*args):
+    return run(sys.executable, SCRIPT, *args)
+
+
+def finish(result):
+    emit(type="result", subtype="success", result=f"Done.\n{result}", total_cost_usd=0.01, num_turns=3)
+
+
+def main():
+    prompt = sys.stdin.read()
+    tid = re.search(r"TASK-\d+", prompt).group(0)
+    emit(type="system", subtype="init")
+    path = next(os.path.join("tasks", n) for n in os.listdir("tasks") if n.startswith(tid + "-"))
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    mode = re.search(r"^fake: (\w+)", text, re.M).group(1)
+    if mode == "block" and "Décision" not in text:
+        finish("AGENTIC-RESULT: blocked | Thème sombre ou clair ? | Sombre (recommandé) | Clair")
+        return
+    if mode == "fail" and "Relaunched" not in prompt:
+        finish("I could not finish.")
+        return
+    emit(type="assistant", message={"content": [
+        {"type": "tool_use", "name": "Write", "input": {"file_path": f"{tid}.txt"}}]})
+    with open(f"{tid}.txt", "a", encoding="utf-8") as f:
+        f.write("work\n")
+    os.makedirs("__pycache__", exist_ok=True)  # an untracked leftover, as real test runs leave
+    with open(os.path.join("__pycache__", "x.pyc"), "w") as f:
+        f.write("cache")
+    run("git", "add", f"{tid}.txt")
+    run("git", "commit", "-q", "-m", f"Implement {tid}")
+    agentic("state", tid, "in-progress")
+    agentic("verify", tid)
+    agentic("state", tid, "review")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    n = len(re.findall(r"^### Revue \d+", text, re.M)) + 1
+    if "## Revue" not in text:
+        text = text.rstrip("\n") + "\n\n## Revue\n"
+    text = text.rstrip("\n") + f"\n\n### Revue {n} — acceptée\nRien à redire.\n"
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    run("git", "add", path)
+    run("git", "commit", "-q", "-m", f"Review {tid}")
+    finish("AGENTIC-RESULT: delivered")
+
+
+if __name__ == "__main__":
+    main()
