@@ -80,6 +80,22 @@ class Board(RunnerTest):
         self.assertIn("task_claimed", events)
         self.assertEqual(events[-1], "runner_stop")
 
+    def test_no_folder_of_this_machine_leaves_it(self):
+        import agentic_run
+        runner = agentic_run.Runner(self.root, agentic.load_config(self.root), ["--once"])
+        os.makedirs(runner.dir, exist_ok=True)
+        wt = os.path.join(self.root, ".claude", "worktrees", "TASK-001")
+        slash = self.root.replace(os.sep, "/")
+        runner.emit("tool", "TASK-001", tool="Bash", detail=f'cd "{wt}" && ls {slash}/src')
+        with open(agentic_run.events_path(self.root), "a", encoding="utf-8") as f:  # an old, raw line
+            f.write(json.dumps({"ts": "x", "type": "text", "task": None, "text": f"read {self.root}"}) + "\n")
+        self.cli("publish")
+        lines = self.published("events.jsonl")
+        self.assertNotIn(os.path.basename(self.root), lines)
+        details = [json.loads(l).get("detail") or json.loads(l).get("text") for l in lines.splitlines()]
+        self.assertIn(f'cd "<wt>{os.sep}TASK-001" && ls ./src', details)
+        self.assertIn("read .", details)
+
     # ---- the hub ------------------------------------------------------------------------
 
     def test_add_a_clone_list_and_remove(self):
