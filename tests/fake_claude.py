@@ -9,6 +9,8 @@ the dev skill would in runner mode. What it does is set by a line in the task's 
   fake: broken    claim delivery while the criterion fails, every time
   fake: long      run out of turns after committing part of the work, then deliver
   fake: spin      run out of turns without doing anything, every time
+  fake: leftover  deliver, leaving a process running that holds the output pipe (its pid in
+                  leftover.pid, outside the worktree)
 """
 import json
 import os
@@ -46,6 +48,10 @@ def main():
     if mode == "block" and "Décision" not in text:
         finish("AGENTIC-RESULT: blocked | Thème sombre ou clair ? | Sombre (recommandé) | Clair")
         return
+    if mode == "leftover":  # a server started for a test and never stopped
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+        with open(os.path.join("..", "..", "..", "leftover.pid"), "w") as f:
+            f.write(str(child.pid))
     if mode == "spin":
         finish("", "error_max_turns")
         return

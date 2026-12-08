@@ -59,6 +59,72 @@ class Abort(Exception):
 NO_WINDOW = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
 
 
+class ProcessGroup:
+    """Everything one session starts, so that nothing outlives it: a server left running holds
+    ports and locks its worktree. On Windows a job object (every process the session starts
+    joins it; closing it kills them all, also if the runner dies); elsewhere a process group."""
+
+    def __init__(self):
+        self.job, self.lock = None, threading.Lock()
+        if os.name == "nt":
+            try:
+                self.job = _windows_job()
+            except OSError:
+                self.job = None  # no job: the session still runs, leftovers are not swept
+
+    def popen_options(self):
+        return {} if os.name == "nt" else {"start_new_session": True}
+
+    def adopt(self, proc):
+        if self.job:
+            import ctypes
+            ctypes.WinDLL("kernel32").AssignProcessToJobObject(self.job, int(proc._handle))
+
+    def kill(self, proc):
+        with self.lock:
+            job, self.job = self.job, None
+        if job:
+            import ctypes
+            k32 = ctypes.WinDLL("kernel32")
+            k32.TerminateJobObject(job, 1)
+            k32.CloseHandle(job)
+        elif os.name != "nt" and proc is not None:
+            import signal
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+
+
+def _windows_job():
+    import ctypes
+    from ctypes import wintypes
+
+    class Basic(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                    ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class Extended(ctypes.Structure):
+        _fields_ = [("BasicLimitInformation", Basic), ("IoInfo", ctypes.c_uint64 * 6),
+                    ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+    job = k32.CreateJobObjectW(None, None)
+    if not job:
+        raise ctypes.WinError(ctypes.get_last_error())
+    info = Extended()
+    info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    if not k32.SetInformationJobObject(wintypes.HANDLE(job), 9, ctypes.byref(info), ctypes.sizeof(info)):
+        k32.CloseHandle(wintypes.HANDLE(job))
+        raise ctypes.WinError(ctypes.get_last_error())
+    return wintypes.HANDLE(job)
+
+
 def git(cwd, *args, timeout=300):
     try:
         out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
@@ -207,11 +273,16 @@ class Session(threading.Thread):
         log_path = os.path.join(r.dir, "logs", f"{self.task_id}-{self.number}.jsonl")
         env = dict(os.environ, CLAUDE_PROJECT_DIR=self.cwd)
         env.pop("CLAUDECODE", None)
+        group = ProcessGroup()
         try:
             with open(log_path, "w", encoding="utf-8", newline="\n") as log:
                 self.proc = subprocess.Popen(r.session_command(), cwd=self.cwd, env=env, stdin=subprocess.PIPE,
                                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                             encoding="utf-8", errors="replace")
+                                             encoding="utf-8", errors="replace", **group.popen_options())
+                group.adopt(self.proc)
+                # When claude exits, whatever it left running goes too; that also closes the
+                # output pipe a leftover may hold, which would keep the reading below waiting.
+                threading.Thread(target=lambda: (self.proc.wait(), group.kill(self.proc)), daemon=True).start()
                 self.proc.stdin.write(self.prompt)
                 self.proc.stdin.close()
                 with self.proc.stdout:
@@ -222,6 +293,8 @@ class Session(threading.Thread):
                 self.proc.wait()
         except OSError as e:
             self.error = f"cannot start claude: {e}"
+        finally:
+            group.kill(self.proc)
 
     def handle(self, line):
         try:
