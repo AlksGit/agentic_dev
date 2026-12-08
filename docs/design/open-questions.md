@@ -11,7 +11,6 @@ avant de construire ce qui en dépend.
 | 5 | La sortie de `SessionStart` est-elle recalculée à chaque session, y compris à la reprise ? | hook `status` | essai |
 | 6 | Python est-il disponible partout, ou faut-il des scripts sans dépendance (PowerShell, binaire) ? | `bin/`, hooks | inventaire des postes |
 | 7 | Une commande lancée en arrière-plan depuis une session survit-elle à sa fermeture ? | lancer le runner via `/agentic:run` | essai |
-| 8 | Format du résultat structuré d'une session `claude -p` (livrée / bloquée + question / échec) | runner | `--output-format json` et un schéma à nous |
 | 9 | En `claude -p` (runner), le plugin se met-il à jour ? Un worktree est-il un dossier « de confiance », condition pour que `extraKnownMarketplaces` s'applique en `-p` ? | runner | essai |
 | 11 | Les valeurs `userConfig` sont stockées dans les réglages utilisateur : sont-elles par projet ou globales ? | paramètres simples | essai |
 

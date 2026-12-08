@@ -146,23 +146,42 @@ bornée atteinte, budget épuisé, règle qui bloque).
 Un script lancé dans un terminal à part (`agentic run`), indépendant de la session de
 l'utilisateur.
 
-Boucle :
-1. Choisir une tâche `ready` dont les dépendances sont `done` et `blocked_on` vide.
-2. Créer son worktree et sa branche ; lancer
-   `claude -p --permission-mode auto --max-turns N --max-budget-usd X` avec la skill dev.
-3. À la fin de la session : lire son résultat structuré (livrée, bloquée + question, échec).
-4. Livrée et tout vert → merge selon le niveau, tests après merge, clôture. Bloquée → question
-   dans la file, branche poussée, tâche `blocked`. Rien n'est perdu.
-5. Recommencer. Lancer jusqu'à `--paralleles` tâches en même temps.
+Boucle (**construit** : `scripts/agentic_run.py`, tests `tests/test_runner.py`) :
+1. Choisir une tâche `ready` conforme, dont les dépendances sont `done` et qu'aucune question
+   en attente ne retient.
+2. La prendre (`Start TASK-n` sur l'intégration), créer sa branche et son worktree
+   `.claude/worktrees/<id>` ; lancer `claude -p --permission-mode auto --permission-prompts none
+   --output-format stream-json --max-turns N --max-budget-usd X` avec la skill dev en « mode
+   runner ».
+3. Lire la dernière ligne de la session : `AGENTIC-RESULT: delivered | blocked | failed`.
+4. **Livrée** : le runner contrôle lui-même (revue acceptée, `agentic verify` vert, critères
+   `mesure` jugés). Puis une question `V` par livraison : critères `humain` à observer, et le
+   merge en dessous du niveau 2. Oui → il coche, merge, relance build et check sur le merge,
+   clôt la tâche, retire le worktree et la branche. Non → la remarque repart au dev.
+   **Bloquée** → question `D` avec les options du dev ; la réponse est écrite dans la Contexte
+   de la tâche, sur sa branche, et la session reprend. **Échec** → question `E` : relancer ou
+   reprendre la main.
+5. Recommencer, jusqu'à `--parallel` sessions en même temps. Au-delà de `--max-sessions` par
+   tâche, il demande avant de relancer.
 
-Quand plus rien n'est faisable sans l'utilisateur, le runner **le dit, notifie et attend** que
-la file change. Il ne devine pas et ne tourne pas à vide.
+Le runner seul écrit sur l'intégration après la prise, depuis son propre worktree détaché
+(`.claude/worktrees/_integration`), et publie par avance rapide : le checkout de l'utilisateur
+avance comme un `git pull`, jamais remis à zéro. Un changement local qui serait écrasé retarde
+la publication ; le runner le dit et réessaie. La branche de tâche n'est jamais modifiée sur
+l'intégration après la prise, ce qui évite les conflits sur le fichier de tâche : la question
+porte le lien (`débloque : TASK-n`), et l'index comme l'export le lisent.
 
-Il relit la file et les tâches régulièrement : une réponse ou une nouvelle tâche `ready` est
-prise en compte sans relance.
+Quand plus rien n'est faisable sans l'utilisateur, le runner **le dit** (avec un bip), liste
+les questions en attente et **regarde la branche d'intégration** toutes les `--poll` secondes :
+une réponse commitée par `/agentic:decide` ou une nouvelle tâche `ready` repart sans relance.
 
-État propre au runner (compteur de refus, budget consommé, actions bloquées par les hooks) :
-dans un fichier non versionné, hors des worktrees.
+État propre au runner, dans `<git common dir>/agentic/runner/` (non versionné, hors des
+worktrees) : `state.json` (statut, sessions, coût par tâche), `events.jsonl` (flux en direct :
+outils lancés, questions, merges, pour le tableau de bord) et `logs/` (une session par
+fichier, sortie `stream-json` brute). `agentic export` en donne l'état et le chemin du flux.
+
+Pas encore : pousser les branches vers le remote, notification système, lancement depuis une
+session (`/agentic:run`, question ouverte 7).
 
 ## 7. Travailler pendant que le runner tourne
 

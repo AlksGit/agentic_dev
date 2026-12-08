@@ -3,6 +3,26 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-021 · Le runner seul écrit sur l'intégration, par avance rapide — proposée
+- **Contexte** : le runner doit inscrire des questions, merger et clore pendant que
+  l'utilisateur travaille dans son checkout, souvent sur cette même branche.
+- **Alternatives** : écrire dans le checkout de l'utilisateur ; un second checkout de la même
+  branche (`worktree add --force`) ; marquer la tâche `blocked` sur l'intégration.
+- **Justification** : un worktree détaché à lui, puis `merge --ff-only` dans le checkout qui
+  porte la branche (ou `update-ref` si aucun) : rien n'est écrasé, une course se rejoue sur le
+  nouveau sommet. Ne plus toucher au fichier de tâche sur l'intégration après la prise évite
+  les conflits au merge ; le lien tâche-question passe par `débloque`.
+- **Réversibilité** : facile.
+
+## D-020 · Une session de runner finit par une ligne de résultat — proposée
+- **Contexte** : question ouverte 8, le format du résultat d'une session `claude -p`.
+- **Alternatives** : `--json-schema` ; un fichier écrit par la session.
+- **Justification** : `AGENTIC-RESULT: delivered | blocked | failed`, champs séparés par `|`,
+  lisible par un humain dans le journal. Le runner ne croit pas la ligne sur parole : une
+  livraison est recontrôlée (état, revue, `agentic verify`). Une seule validation par
+  livraison (`V`) regroupe critères humains et merge.
+- **Réversibilité** : facile.
+
 ## D-019 · `agentic export` est le contrat des tableaux de bord — proposée
 - **Contexte** : un tableau de bord visuel, dans un dépôt à part, doit lire l'état d'un projet
   alors que les formats Markdown peuvent encore bouger.

@@ -13,6 +13,7 @@ Usage:
   agentic answer Q "réponse"            record an answer in QUEUE.md, unblock what it frees
   agentic export [--out FILE]           project state as JSON (the contract for dashboards)
   agentic setup [options]               install the agentic files in a project (see --help)
+  agentic run [options]                 run ready tasks headless, one claude -p each (see --help)
 Python standard library only.
 """
 import json
@@ -204,8 +205,22 @@ def next_id(tasks):
     return f"TASK-{(max(nums) + 1 if nums else 1):03d}"
 
 
-def render_index(tasks, queue):
+def unblocks_of(entry):
+    return [x.strip() for x in entry.get("unblocks", "").split(",") if x.strip()]
+
+
+def waits_for(task, tasks, queue):
+    """Unfinished dependencies, then pending questions that name the task, in blocked_on
+    or in their 'débloque' line (the runner records questions there only)."""
     by_id = {t.id: t for t in tasks}
+    pending = [k for k, v in queue.items() if not v["answer"]]
+    waits = [d for d in task.depends_on if by_id.get(d) and by_id[d].state != "done"]
+    waits += [q for q in task.blocked_on if q in pending]
+    waits += [q for q in pending if q not in waits and task.id in unblocks_of(queue[q])]
+    return waits
+
+
+def render_index(tasks, queue):
     pending = {k: v for k, v in queue.items() if not v["answer"]}
     lines = ["# Tâches", "", "Généré par `agentic index`. Ne pas éditer à la main.", ""]
     done = sum(1 for t in tasks if t.state == "done")
@@ -220,8 +235,7 @@ def render_index(tasks, queue):
         lines += ["", f"## {labels[state]} ({len(group)})", "",
                   "| Tâche | Titre | Dépend de | Attend | Critères |", "|---|---|---|---|---|"]
         for t in group:
-            waits = [d for d in t.depends_on if by_id.get(d) and by_id[d].state != "done"]
-            waits += [q for q in t.blocked_on if q in pending]
+            waits = waits_for(t, tasks, queue)
             ticked = sum(1 for a in t.criteria if a["done"] in "xX")
             rel = os.path.relpath(t.path, os.path.dirname(os.path.dirname(t.path))
                                   if state == "done" else os.path.dirname(t.path)).replace("\\", "/")
@@ -239,6 +253,9 @@ def main(argv):
         import agentic_setup
         return agentic_setup.main(root, argv[1:])
     cfg = load_config(root)
+    if argv[0] == "run":
+        import agentic_run
+        return agentic_run.main(root, cfg, argv[1:])
     tasks_dir = os.path.join(root, cfg.get("tasks_dir", "tasks"))
     tasks = load_tasks(tasks_dir)
     queue = parse_queue(os.path.join(tasks_dir, "QUEUE.md"))
