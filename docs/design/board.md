@@ -90,4 +90,6 @@ Un projet silencieux depuis longtemps est grisé, pas caché.
   - `GET /api/projects/<id>/events?n=100` : les derniers événements du runner.
 - **Même origine, pas de CORS** : seul 127.0.0.1 écoute, et une page d'un autre site ne peut
   pas lire les données. Le tableau de bord est donc servi par `agentic board` lui-même
-  (`--ui <dossier de son build>`) ; sans `--ui`, une simple liste des projets.
+  (`--ui <dossier de son build>`). Sans `--ui`, il prend le build rangé dans le dossier de
+  données de l'utilisateur (`%LOCALAPPDATA%genticoard-ui`, `~/.local/share/agentic/board-ui`),
+  s'il y en a un ; sinon, une simple liste des projets.

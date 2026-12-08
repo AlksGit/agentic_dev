@@ -1,6 +1,7 @@
 """agentic publish and agentic board: the state of every project of a hub, in one place."""
 import io
 import json
+import re
 import os
 import shutil
 import tempfile
@@ -87,14 +88,23 @@ class Board(RunnerTest):
         wt = os.path.join(self.root, ".claude", "worktrees", "TASK-001")
         slash = self.root.replace(os.sep, "/")
         runner.emit("tool", "TASK-001", tool="Bash", detail=f'cd "{wt}" && ls {slash}/src')
-        with open(agentic_run.events_path(self.root), "a", encoding="utf-8") as f:  # an old, raw line
+        slug = re.sub(r"[^A-Za-z0-9]", "-", self.root)  # how Claude Code names a project's folder
+        with open(agentic_run.events_path(self.root), "a", encoding="utf-8") as f:  # old, raw lines
             f.write(json.dumps({"ts": "x", "type": "text", "task": None, "text": f"read {self.root}"}) + "\n")
+            f.write(json.dumps({"ts": "x", "type": "text", "task": None, "text": f"log ~/.claude/projects/{slug}/a"}) + "\n")
+        runner.state["tasks"]["TASK-001"] = {"status": "waiting", "note": f"journal dans {self.root}\\.git"}
+        runner.save()  # the runner's notes travel in state.json
         self.cli("publish")
         lines = self.published("events.jsonl")
-        self.assertNotIn(os.path.basename(self.root), lines)
+        state = self.published("state.json")
+        parent = os.path.basename(os.path.dirname(self.root))  # the project's name may show, not its path
+        for text in (lines, state):
+            self.assertNotIn(parent, text)
         details = [json.loads(l).get("detail") or json.loads(l).get("text") for l in lines.splitlines()]
         self.assertIn(f'cd "<wt>{os.sep}TASK-001" && ls ./src', details)
         self.assertIn("read .", details)
+        self.assertIn("log ~/.claude/projects/<project>/a", details)
+        self.assertEqual(json.loads(state)["runner"]["tasks"]["TASK-001"]["note"], "journal dans .\\.git")
 
     # ---- the hub ------------------------------------------------------------------------
 

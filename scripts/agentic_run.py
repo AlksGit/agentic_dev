@@ -234,12 +234,19 @@ def path_pattern(path):
     return re.compile(head + "".join(r"[\\/]+" + p for p in parts) + r"(?![\w.-])", re.I)
 
 
+def slug_pattern(path):
+    return re.compile(re.escape(re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(path))), re.I)
+
+
 def scrubber(root):
     """Turns the machine's paths into short ones: a task's worktree drops out, the project
     becomes '.', the home folder '~'. Events leave the machine (agentic publish): they must not
     carry the user's folder names."""
-    rules = [(path_pattern(os.path.join(root, *WORKTREES.split("/"))) , "<wt>"),
-             (path_pattern(root), "."), (path_pattern(os.path.expanduser("~")), "~")]
+    home = os.path.expanduser("~")
+    rules = [(path_pattern(os.path.join(root, *WORKTREES.split("/"))), "<wt>"),
+             (path_pattern(root), "."), (path_pattern(home), "~"),
+             # Claude Code names its folder of a project after the path, each other sign a '-'.
+             (slug_pattern(root), "<project>"), (slug_pattern(home), "<home>")]
 
     def scrub(text):
         for pattern, short in rules:
