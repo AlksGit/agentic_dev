@@ -55,7 +55,8 @@ def snapshot(root, cfg, tasks, queue, base=None):
     state = work.export_state(root, cfg, tasks, queue, base)
     state["published"] = {"at": datetime.datetime.now().isoformat(timespec="seconds"),
                           "by": git(root, "config", "user.name")[1], "machine": platform.node()}
-    return {"state.json": (json.dumps(state, ensure_ascii=False, indent=1) + "\n").encode("utf-8"),
+    text = scrubber(root)(json.dumps(state, ensure_ascii=False, indent=1))  # notes and paths too
+    return {"state.json": (text + "\n").encode("utf-8"),
             "events.jsonl": last_events(root)}
 
 

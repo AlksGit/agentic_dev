@@ -11,6 +11,7 @@ live from it instead: its state from the task files, its events as the runner wr
   agentic board remove <url> [--hub pro]
   agentic board list [--hub pro]
   agentic board [--hub pro] [--port 8770] [--refresh 45] [--ui FOLDER] [--open]
+      --ui defaults to the build in the user data folder (agentic/board-ui), when there is one
 
 Serves on 127.0.0.1 only, same origin, no CORS: a web page elsewhere cannot read it.
   /api/projects                 the selector: one line per project
@@ -49,6 +50,20 @@ def cache_dir(env=os.environ):
     if os.name == "nt" and env.get("LOCALAPPDATA"):
         return os.path.join(env["LOCALAPPDATA"], "agentic", "board")
     return os.path.join(env.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "agentic", "board")
+
+
+def ui_dir(env=os.environ):
+    """Where a dashboard build is looked for when --ui is not given."""
+    if env.get("AGENTIC_UI_DIR"):
+        return env["AGENTIC_UI_DIR"]
+    if os.name == "nt" and env.get("LOCALAPPDATA"):
+        return os.path.join(env["LOCALAPPDATA"], "agentic", "board-ui")
+    return os.path.join(env.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "agentic", "board-ui")
+
+
+def default_ui():
+    folder = ui_dir()
+    return folder if os.path.isfile(os.path.join(folder, "index.html")) else None
 
 
 def hub_file(hub):
@@ -340,4 +355,4 @@ def main(args):
         print(f"({hub_file(hub)})")
         return 0
     return serve(hub, int(opt(args, "--port", DEFAULT_PORT)), float(opt(args, "--refresh", 45)),
-                 opt(args, "--ui", None), "--open" in args)
+                 opt(args, "--ui", None) or default_ui(), "--open" in args)
