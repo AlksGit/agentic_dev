@@ -37,6 +37,31 @@ fake: {mode}
 """
 
 
+def alive(pid):
+    """Whether a process still runs, after a short grace for its kill to land."""
+    import time
+    for _ in range(20):
+        if os.name == "nt":
+            import ctypes
+            k32 = ctypes.WinDLL("kernel32")
+            k32.OpenProcess.restype = ctypes.c_void_p
+            handle = k32.OpenProcess(0x00100000 | 0x1000, False, pid)  # SYNCHRONIZE | QUERY_LIMITED
+            if not handle:
+                return False
+            running = k32.WaitForSingleObject(ctypes.c_void_p(handle), 0) == 0x102  # WAIT_TIMEOUT
+            k32.CloseHandle(ctypes.c_void_p(handle))
+        else:
+            try:
+                os.kill(pid, 0)
+                running = True  # an orphan, reaped by init once killed
+            except OSError:
+                running = False
+        if not running:
+            return False
+        time.sleep(0.25)
+    return True
+
+
 def git(cwd, *args):
     out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8")
     return out.stdout.strip()
@@ -163,6 +188,19 @@ class Fixes(RunnerTest):
         self.answer("V2", "Validé : garder les deux lignes au merge")
         self.run_once("--level", "2")
         self.assertIn("garder les deux lignes au merge", self.notes("TASK-002", 2)[0])
+
+    def test_nothing_a_session_started_outlives_it(self):
+        self.task("001", mode="leftover")
+        self.commit()
+        import time
+        start = time.time()
+        state = self.run_once("--level", "2")
+        self.assertLess(time.time() - start, 60, "the leftover kept the session's output open")
+        self.assertEqual(state["TASK-001"]["status"], "merged", self.out)
+        with open(os.path.join(self.root, "leftover.pid")) as f:
+            pid = int(f.read())
+        self.assertFalse(alive(pid), f"process {pid} is still running")
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".claude", "worktrees", "TASK-001")))
 
     def test_install_command_runs_in_fresh_worktrees(self):
         marker = "python -c \"import os,sys; sys.exit(not os.path.exists('installed.txt'))\""

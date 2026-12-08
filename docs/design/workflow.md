@@ -179,6 +179,9 @@ Boucle (**construit** : `scripts/agentic_run.py`, tests `tests/test_runner.py`) 
    nouvelle session reprend où elle s'est arrêtée, sans question ; un commit ou une modification
    sur la branche compte comme un progrès. Au-delà de `runner_budget.task_max_usd` (15 $ par
    défaut) dépensés sur une tâche, le runner demande une fois avant de continuer.
+   Tout ce qu'une session lance (serveur de test, watcher) s'arrête avec elle : la session tourne
+   dans un job Windows, ou un groupe de processus ailleurs, que le runner tue à sa fin. Sinon un
+   reste garde un port, verrouille le worktree, ou tient ouverte la sortie de la session.
 6. Un worktree neuf n'a pas les dépendances : `install_command` (`npm ci`…) est lancée à la
    création du worktree d'une tâche, avant les tests d'un merge et avant l'aperçu.
 

@@ -130,12 +130,35 @@ class Config(unittest.TestCase):
 
 
 class EndToEnd(unittest.TestCase):
-    """Run the script the way Claude Code does: JSON on stdin."""
+    """Run the script the way Claude Code does: JSON on stdin, in an agentic project."""
 
-    def run_hook(self, command):
-        payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": ROOT}
+    def setUp(self):
+        import tempfile
+        self.project = tempfile.mkdtemp()
+        subprocess.run(["git", "init", "-q", "-b", "main", self.project], capture_output=True)
+        os.makedirs(os.path.join(self.project, ".claude"))
+        with open(os.path.join(self.project, ".claude", "agentic.json"), "w") as f:
+            f.write('{"integration_branch": "main"}')
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.project, ignore_errors=True)
+
+    def run_hook(self, command, cwd=None):
+        payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd or self.project}
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
         return subprocess.run([sys.executable, os.path.join(ROOT, "hooks", "guard_git.py")],
-                              input=json.dumps(payload), capture_output=True, text=True, timeout=30)
+                              input=json.dumps(payload), capture_output=True, text=True, timeout=30, env=env)
+
+    def test_other_projects_are_left_alone(self):
+        os.remove(os.path.join(self.project, ".claude", "agentic.json"))
+        r = self.run_hook("git reset --hard")
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+
+    def test_a_subfolder_of_the_project_is_guarded(self):
+        sub = os.path.join(self.project, "src")
+        os.makedirs(sub)
+        self.assertEqual(self.run_hook("git reset --hard", cwd=sub).returncode, 2)
 
     def test_deny_exits_2_with_reason(self):
         r = self.run_hook("git reset --hard")
