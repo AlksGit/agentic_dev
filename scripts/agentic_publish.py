@@ -17,7 +17,7 @@ import platform
 import subprocess
 
 import agentic_work as work
-from agentic_run import NO_WINDOW, events_path, git
+from agentic_run import NO_WINDOW, events_path, git, scrubber
 
 BRANCH = "agentic/state"
 REF = f"refs/heads/{BRANCH}"
@@ -45,9 +45,10 @@ def last_events(root, n=MAX_EVENTS):
     path = events_path(root)
     if not path or not os.path.exists(path):
         return b""
-    with open(path, "rb") as f:
+    with open(path, encoding="utf-8", errors="replace") as f:
         lines = f.read().splitlines()[-n:]
-    return b"".join(line + b"\n" for line in lines)
+    scrub = scrubber(root)  # events written before the runner scrubbed them, too
+    return "".join(scrub(line) + "\n" for line in lines).encode("utf-8")
 
 
 def snapshot(root, cfg, tasks, queue, base=None):

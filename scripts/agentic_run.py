@@ -157,6 +157,29 @@ def opt(args, name, default=None, cast=str):
     return default
 
 
+def path_pattern(path):
+    """A regex for path in any spelling a session uses: C:\\x\\y, C:/x/y, /c/x/y (Git Bash)."""
+    path = os.path.abspath(path).replace("\\", "/")
+    drive, rest = os.path.splitdrive(path)
+    parts = [re.escape(p) for p in rest.strip("/").split("/") if p]
+    head = (rf"(?:{re.escape(drive[0])}:|/{re.escape(drive[0])})" if drive else "")
+    return re.compile(head + "".join(r"[\\/]+" + p for p in parts) + r"(?![\w.-])", re.I)
+
+
+def scrubber(root):
+    """Turns the machine's paths into short ones: a task's worktree drops out, the project
+    becomes '.', the home folder '~'. Events leave the machine (agentic publish): they must not
+    carry the user's folder names."""
+    rules = [(path_pattern(os.path.join(root, *WORKTREES.split("/"))) , "<wt>"),
+             (path_pattern(root), "."), (path_pattern(os.path.expanduser("~")), "~")]
+
+    def scrub(text):
+        for pattern, short in rules:
+            text = pattern.sub(short, text)
+        return text
+    return scrub
+
+
 def summarize_tool(name, data):
     data = data or {}
     for key in ("command", "file_path", "notebook_path", "pattern", "skill", "description", "url", "query"):
@@ -255,12 +278,14 @@ class Runner:
         self.fetched_at = 0.0
         self.remote_down = False
         self.publish_due, self.published_at = False, 0.0
+        self.scrub = scrubber(root)
 
     # ---- output ----------------------------------------------------------------------
 
     def emit(self, event, task=None, **data):
         if event in PUBLISH_ON:
             self.publish_due = True
+        data = {k: self.scrub(v) if isinstance(v, str) else v for k, v in data.items()}
         line = json.dumps({"ts": stamp(), "type": event, "task": task, **data}, ensure_ascii=False)
         with self.lock:
             with open(os.path.join(self.dir, "events.jsonl"), "a", encoding="utf-8", newline="\n") as f:
