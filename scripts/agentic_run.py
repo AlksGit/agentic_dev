@@ -53,10 +53,14 @@ class Abort(Exception):
     pass
 
 
+# Never a console window for a helper program, even from a process without a console.
+NO_WINDOW = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+
+
 def git(cwd, *args, timeout=300):
     try:
         out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
-                             encoding="utf-8", errors="replace", timeout=timeout)
+                             encoding="utf-8", errors="replace", timeout=timeout, **NO_WINDOW)
     except (OSError, subprocess.SubprocessError) as e:
         return 1, str(e)
     return out.returncode, (out.stdout + out.stderr).strip()

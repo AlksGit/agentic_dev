@@ -138,6 +138,15 @@ class Page(Preview):
         self.assertEqual(self.get("/view/common/../../../.git/config")[0], 404)
         self.assertEqual(self.get("/view/nope/preview.txt")[0], 404)
 
+    def test_serving_starts_no_process(self):
+        self.two_deliveries()
+        self.preview()
+        self.start()
+        from unittest import mock
+        with mock.patch("subprocess.Popen", side_effect=AssertionError("a process was started")):
+            for path in ("/", "/agentic/version", "/agentic/ping", "/view/common/preview.txt"):
+                self.assertEqual(self.get(path)[0], 200, path)
+
     def test_an_open_tab_is_reused_and_reloads(self):
         self.two_deliveries()
         self.preview()
