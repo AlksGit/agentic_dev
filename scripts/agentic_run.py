@@ -41,7 +41,7 @@ USAGE = """usage: agentic run [options]
   --level 1|2        autonomy level, overrides autonomy_level (2: merge without asking)
   --max-turns N      per session (default runner_budget.max_turns, else 40)
   --budget USD       per session (default runner_budget.max_usd, else 3)
-  --max-sessions N   per task before asking the user (default 4)
+  --max-sessions N   sessions in a row without progress before asking the user (default 4)
   --model M          model of the sessions
   --poll S           seconds between two looks at the queue when idle (default 15)
   --once             stop when nothing is left to do instead of waiting
@@ -352,6 +352,8 @@ class Runner:
             return
         st.pop("ask")
         st.update(status="waiting", waiting_on=res, waiting_kind=kind)
+        if kind == "validation":  # the delivery passed every check: progress
+            st["stalled"] = 0
         self.emit("question", tid, id=res, question=question, kind=kind)
         self.say(f"attend {res} : {question}", tid)
         self.save()
@@ -396,13 +398,26 @@ class Runner:
             self.refused[task.id] = self.tip()
             self.say(f"worktree impossible : {tail(out, 3)}", task.id)
             return
+        code, lines = self.install(wt)
+        note = "" if code == 0 else (f"`{self.cfg.get('install_command')}` failed in your worktree: "
+                                     f"{tail(chr(10).join(lines))}")
         self.state["tasks"][task.id] = {
             "title": task.title, "status": "resume", "branch": branch,
-            "worktree": f"{WORKTREES}/{task.id}", "sessions": 0, "cost_usd": 0.0,
-            "waiting_on": None, "waiting_kind": None, "note": "", "claimed": stamp()}
+            "worktree": f"{WORKTREES}/{task.id}", "sessions": 0, "stalled": 0, "cost_usd": 0.0,
+            "waiting_on": None, "waiting_kind": None, "note": note, "claimed": stamp()}
         self.emit("task_claimed", task.id, title=task.title, branch=branch)
         self.say(f"prise : {task.title} ({branch})", task.id)
         self.save()
+
+    def install(self, cwd):
+        """A fresh worktree has no dependencies: install_command puts them in (npm ci...)."""
+        cmd = self.cfg.get("install_command")
+        return work.run_shell(cmd, cwd) if cmd else (0, [])
+
+    def with_user(self, st, note):
+        """The user's own words at validation travel with the next session."""
+        said = st.get("user_said")
+        return f"{note} When validating, the user said ({said}) — follow it." if said else note
 
     def wt(self, st):
         return os.path.join(self.root, *st["worktree"].split("/"))
@@ -427,16 +442,18 @@ class Runner:
         return "\n".join(lines) + "\n"
 
     def launch(self, tid, st):
-        if st["sessions"] >= st.get("limit", self.max_sessions):
-            st["last_failure"] = st.get("note") or "the session limit"
-            self.ask(tid, st, "E", f"{tid} : {st['sessions']} sessions sans livraison. Relancer ?",
+        # Count sessions since the last progress (a delivery that passed the checks, or an
+        # answer of the user): rework after a refusal or a conflict is not going in circles.
+        if st.get("stalled", 0) >= self.max_sessions:
+            st["last_failure"] = st.get("note") or "—"
+            self.ask(tid, st, "E", f"{tid} : {st['stalled']} sessions de suite sans progrès. Relancer ?",
                      f"branche {st['branch']} ; dernier constat : {st.get('note') or '—'}",
                      ["Relancer pour une session (recommandé si le constat est clair)",
                       "Je reprends la main (/agentic:dev)"], "failure")
             return
         n = st["sessions"] + 1
         session = Session(self, tid, self.wt(st), n, self.prompt(tid, st))
-        st.update(status="running", sessions=n)
+        st.update(status="running", sessions=n, stalled=st.get("stalled", 0) + 1)
         self.sessions[tid] = session
         self.emit("session_start", tid, n=n, note=st.get("note", ""))
         self.say(f"session {n} lancée" + (f" ({one_line(st['note'], 80)})" if st.get("note") else ""), tid)
@@ -475,7 +492,7 @@ class Runner:
         answer = DATE_RE.sub("", entry["answer"]).strip()
         yes = bool(YES_RE.match(answer))
         wt = self.wt(st)
-        st.update(waiting_on=None, waiting_kind=None)
+        st.update(waiting_on=None, waiting_kind=None, stalled=0)
         self.emit("answer", tid, id=qid, answer=answer)
         if kind == "decision":
             task = self.task_in(wt, tid)
@@ -491,14 +508,14 @@ class Runner:
                 cli(wt, "tick", tid, ac, "--by", "user", "--evidence", f"{qid} : {answer}")
             task = self.task_in(wt, tid)
             self.commit(wt, [os.path.relpath(task.path, wt).replace("\\", "/")], f"Validate {tid}")
-            st.update(status="merging", approved=True)
+            st.update(status="merging", approved=True, user_said=f"{qid}: {answer}")
         elif kind == "validation":
             st.update(status="resume", approved=False,
                       note=f"The user refused the delivery ({qid}): {answer}. Set the task back to "
                            "in-progress with `agentic state`, fix it, verify, and get a new review.")
         elif yes:
-            st.update(status="resume", limit=max(st.get("limit", self.max_sessions), st["sessions"] + 1),
-                      note=f"Relaunched after: {st.get('last_failure') or 'the previous stop'}.")
+            st.update(status="resume", note=f"The user relaunched you ({qid}): {answer}. "
+                                             f"Previous stop: {st.get('last_failure') or '—'}")
         else:
             self.hand_back(tid, st)
         self.say(f"{qid} répondue : {answer}", tid)
@@ -560,14 +577,18 @@ class Runner:
         code, out = git(wt, "merge", "--no-edit", "-q", self.integ)
         if code:
             git(wt, "merge", "--abort")
-            st.update(status="resume", note=f"Merging {self.integ} into your branch conflicts: {tail(out, 4)}. "
-                                             f"Run `git merge {self.integ}`, resolve, verify, review again.")
+            st.update(status="resume", note=self.with_user(
+                st, f"Merging {self.integ} into your branch conflicts: {tail(out, 4)}. "
+                    f"Run `git merge {self.integ}`, resolve, verify, review again."))
             return
 
         def op(c):
             code, out = git(c, "merge", "--no-ff", "-q", "-m", f"Merge {tid}: {st['title']}", st["branch"])
             if code:
                 raise Abort(f"conflict: {tail(out, 4)}")
+            code, lines = self.install(c)
+            if code:
+                raise Abort(f"red: `{self.cfg['install_command']}` fails: {tail(chr(10).join(lines))}")
             for cmd in (self.cfg.get("build_command"), self.cfg.get("check_command")):
                 if cmd:
                     code, lines = work.run_shell(cmd, c)
@@ -585,7 +606,7 @@ class Runner:
             self.say(f"merge prêt, publication en attente ({res})", tid)
             return
         if not ok:
-            st.update(status="resume", note=f"The merge into {self.integ} was not kept. {res}")
+            st.update(status="resume", note=self.with_user(st, f"The merge into {self.integ} was not kept. {res}"))
             self.say(f"merge refusé : {one_line(res, 100)}", tid)
             return
         # Untracked leftovers (caches, builds) are not work: the check just passed on a clean

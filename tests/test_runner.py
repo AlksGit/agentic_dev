@@ -89,6 +89,65 @@ class RunnerTest(unittest.TestCase):
     def done(self, n):
         return os.path.exists(os.path.join(self.root, "tasks", "done", f"TASK-{n}-x.md"))
 
+    def configure(self, **values):
+        path = os.path.join(self.root, ".claude", "agentic.json")
+        with open(path, encoding="utf-8") as f:
+            cfg = json.load(f)
+        cfg.update(values)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+
+    def notes(self, task, n):
+        with open(agentic_run.events_path(self.root), encoding="utf-8") as f:
+            events = [json.loads(l) for l in f]
+        return [e["note"] for e in events if e["type"] == "session_start" and e["task"] == task and e["n"] == n]
+
+
+class Fixes(RunnerTest):
+    def test_rework_after_a_refusal_is_not_stalling(self):
+        self.task("001")
+        self.commit()
+        self.run_once("--level", "1", "--max-sessions", "1")
+        self.answer("V1", "Refusé : trop petit")
+        state = self.run_once("--level", "1", "--max-sessions", "1")
+        self.assertEqual(state["TASK-001"]["sessions"], 2, self.out)
+        self.assertIn("## V2 ·", self.read("tasks/QUEUE.md"))
+        self.assertIn("trop petit", self.notes("TASK-001", 2)[0])
+
+    def test_sessions_in_a_row_without_progress_ask_the_user(self):
+        self.task("001", mode="broken")
+        self.commit()
+        state = self.run_once("--level", "2", "--max-sessions", "2")
+        self.assertEqual((state["TASK-001"]["sessions"], state["TASK-001"]["waiting_on"]), (2, "E1"), self.out)
+        self.assertIn("## E1 · TASK-001 : 2 sessions de suite sans progrès. Relancer ?", self.read("tasks/QUEUE.md"))
+
+    def test_relaunch_carries_the_users_words(self):
+        self.task("001", mode="fail")
+        self.commit()
+        self.run_once("--level", "2")
+        self.answer("E1", "Relancer, et regarde le fichier de config")
+        self.run_once("--level", "2")
+        self.assertIn("regarde le fichier de config", self.notes("TASK-001", 2)[0])
+
+    def test_validation_words_reach_the_session_after_a_conflict(self):
+        self.task("001", mode="shared", human=True)
+        self.task("002", mode="shared", human=True)
+        self.commit()
+        self.run_once("--level", "2")
+        self.answer("V1", "Validé")
+        self.answer("V2", "Validé : garder les deux lignes au merge")
+        self.run_once("--level", "2")
+        self.assertIn("garder les deux lignes au merge", self.notes("TASK-002", 2)[0])
+
+    def test_install_command_runs_in_fresh_worktrees(self):
+        marker = "python -c \"import os,sys; sys.exit(not os.path.exists('installed.txt'))\""
+        self.configure(install_command="python -c \"open('installed.txt', 'w').write('x')\"",
+                       check_command=marker)
+        self.task("001")
+        self.commit()
+        state = self.run_once("--level", "2")
+        self.assertEqual(state["TASK-001"]["status"], "merged", self.out)
+
 
 class Chaining(RunnerTest):
     def test_delivers_one_task_then_the_one_that_depends_on_it(self):

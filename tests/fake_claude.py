@@ -6,6 +6,7 @@ the dev skill would in runner mode. What it does is set by a line in the task's 
   fake: block     ask a question, unless the Contexte already holds a Décision
   fake: fail      stop without a result line, unless relaunched
   fake: shared    deliver, also writing shared.txt, so that two such branches conflict
+  fake: broken    claim delivery while the criterion fails, every time
 """
 import json
 import os
@@ -43,12 +44,13 @@ def main():
     if mode == "block" and "Décision" not in text:
         finish("AGENTIC-RESULT: blocked | Thème sombre ou clair ? | Sombre (recommandé) | Clair")
         return
-    if mode == "fail" and "Relaunched" not in prompt:
+    if mode == "fail" and "relaunched you" not in prompt:
         finish("I could not finish.")
         return
+    name = f"{tid}.wrong" if mode == "broken" else f"{tid}.txt"
     emit(type="assistant", message={"content": [
-        {"type": "tool_use", "name": "Write", "input": {"file_path": f"{tid}.txt"}}]})
-    with open(f"{tid}.txt", "a", encoding="utf-8") as f:
+        {"type": "tool_use", "name": "Write", "input": {"file_path": name}}]})
+    with open(name, "a", encoding="utf-8") as f:
         f.write("work\n")
     os.makedirs("__pycache__", exist_ok=True)  # an untracked leftover, as real test runs leave
     with open(os.path.join("__pycache__", "x.pyc"), "w") as f:
@@ -57,7 +59,7 @@ def main():
         with open("shared.txt", "w", encoding="utf-8") as f:
             f.write(f"{tid}\n")
         run("git", "add", "shared.txt")
-    run("git", "add", f"{tid}.txt")
+    run("git", "add", name)
     run("git", "commit", "-q", "-m", f"Implement {tid}")
     agentic("state", tid, "in-progress")
     agentic("verify", tid)

@@ -166,8 +166,13 @@ Boucle (**construit** : `scripts/agentic_run.py`, tests `tests/test_runner.py`) 
    **Bloquée** → question `D` avec les options du dev ; la réponse est écrite dans la Contexte
    de la tâche, sur sa branche, et la session reprend. **Échec** → question `E` : relancer ou
    reprendre la main.
-5. Recommencer, jusqu'à `--parallel` sessions en même temps. Au-delà de `--max-sessions` par
-   tâche, il demande avant de relancer.
+5. Recommencer, jusqu'à `--parallel` sessions en même temps. Après `--max-sessions` sessions
+   **de suite sans progrès**, il demande avant de relancer. Un progrès, c'est une livraison
+   qui passe ses contrôles, ou une réponse de l'utilisateur : reprendre après un refus ou un
+   conflit n'est pas tourner en rond. La réponse de l'utilisateur (validation, relance) est
+   transmise mot pour mot à la session suivante.
+6. Un worktree neuf n'a pas les dépendances : `install_command` (`npm ci`…) est lancée à la
+   création du worktree d'une tâche, avant les tests d'un merge et avant l'aperçu.
 
 Le runner seul écrit sur l'intégration après la prise, depuis son propre worktree détaché
 (`.claude/worktrees/_integration`), et publie par avance rapide : le checkout de l'utilisateur
