@@ -3,6 +3,7 @@
   "tasks_dir": "tasks",
   "decisions_log": "docs/decisions.md",
   "check_command": "pytest -q",
+  "install_command": "",
   "build_command": "",
   "preview_command": "",
   "preview_open": "",

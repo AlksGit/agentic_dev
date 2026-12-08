@@ -19,6 +19,9 @@ Talk to the user in French, short. Write files only through `agentic setup`.
    whether there are commits. If there is code, send the `Explore` subagent to find the
    language, the test framework and the command that runs the tests.
 4. `python --version`: missing means the hooks cannot run; say so plainly.
+5. The install command, from the lockfile or manifest: `npm ci`, `pip install -r
+   requirements.txt`, `uv sync`… The runner runs it in every fresh worktree, so that tests
+   find their dependencies (`--install`). Ask only when it is unclear; none needed: leave it.
 
 ## 2. Ask, in one round (AskUserQuestion)
 
@@ -39,7 +42,7 @@ through it, on one page. No such output yet: leave both empty; the PM sets them 
 1. No commit yet: commit nothing of the user's; setup files will form the first commit.
 2. Integration branch missing: create it from the current branch.
 3. Run, on the integration branch:
-   `agentic setup --integration <b> --check "<cmd>" --ci <github|gitlab|none> --level <n>`
+   `agentic setup --integration <b> --check "<cmd>" --install "<cmd>" --ci <github|gitlab|none> --level <n>`
    plus `--preview "<cmd>" --preview-open <file>` when answered.
    Show its output. It never overwrites; a line saying a file exists is for the user to see.
 4. `agentic index`.

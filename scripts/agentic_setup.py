@@ -1,7 +1,7 @@
 """agentic setup: install the agentic files in a host project, idempotently.
 
   agentic setup --integration dev --check "pytest -q" [--tasks-dir tasks]
-                [--decisions-log docs/decisions.md] [--build "..."] [--level 1]
+                [--decisions-log docs/decisions.md] [--build "..."] [--install "npm ci"] [--level 1]
                 [--preview "cmd that renders what the user looks at"] [--preview-open FILE|URL]
                 [--ci github|gitlab|none] [--dry-run] [--marketplace|--no-marketplace]
 
@@ -79,6 +79,7 @@ def plan(root, args):
         cfg = load_json(os.path.join(TEMPLATES, "agentic.json"))
         cfg.update({"integration_branch": integration, "tasks_dir": tasks, "decisions_log": log,
                     "check_command": check, "build_command": opt(args, "--build", ""),
+                    "install_command": opt(args, "--install", ""),
                     "preview_command": opt(args, "--preview", ""), "preview_open": opt(args, "--preview-open", ""),
                     "autonomy_level": int(opt(args, "--level", "1"))})
         actions.append((".claude/agentic.json", "create", lambda p, c=cfg: dump_json(p, c)))

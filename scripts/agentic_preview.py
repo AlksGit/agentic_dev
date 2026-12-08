@@ -81,7 +81,10 @@ def build(root, cfg, tasks, queue, only=None):
             report["apart"].append({"task": tid, "branch": branch})
         else:
             report["included"].append(tid)
-    code, lines = render(path, cfg)
+    install = cfg.get("install_command")
+    code, lines = work.run_shell(install, path) if install else (0, [])
+    if code == 0:
+        code, lines = render(path, cfg)
     report.update(ok=code == 0, open=target(path, cfg), path=path, output=lines[-8:])
     for item in report["apart"]:
         own = os.path.join(root, *WORKTREES.split("/"), item["task"])
