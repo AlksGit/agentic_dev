@@ -36,17 +36,20 @@ sous Linux, affichée). Elle retrouve le plugin à chaque lancement : une mise �
 casse pas. À la main : `agentic install-cli`, ou depuis un clone
 `python <clone>/scripts/agentic.py install-cli`.
 
-## Essayer depuis un clone de ce dépôt
+## Utiliser un clone de ce dépôt
 
-Dans le projet à équiper, lancer Claude Code avec le plugin chargé depuis le clone (les
-modifications du plugin sont prises au lancement suivant) :
+Une fois par poste, installer le plugin depuis le clone, pour soi (portée utilisateur) :
 
 ```
-claude --plugin-dir <chemin-du-clone>/agentic_dev
+claude plugin marketplace add <chemin-du-clone>/agentic_dev
+claude plugin install agentic@agentic
 ```
 
-puis `/agentic:init`. Dans ce mode, `setup` ne déclare pas la marketplace dans le projet, pour
-ne pas charger le plugin deux fois.
+Un simple `claude` le charge alors dans tous les projets, **sur place** depuis le clone : une
+modification du plugin est prise au lancement suivant (ou par `/reload-plugins`), sans
+réinstaller. Puis `/agentic:init` dans le projet. Pour un essai d'une session seulement :
+`claude --plugin-dir <chemin-du-clone>/agentic_dev`. Dans ces deux modes, `setup` ne déclare pas
+la marketplace dans le projet, pour ne pas charger le plugin deux fois.
 
 ## Les commandes
 

@@ -95,6 +95,19 @@ class Install(unittest.TestCase):
                                 encoding="utf-8", env=env)
         self.assertIn("agentic run", helped.stdout)
 
+    @unittest.skipUnless(agentic_install.powershell_runs_scripts(), "PowerShell scripts allowed here")
+    def test_powershell_runs_its_own_script(self):
+        self.install()
+        script = os.path.join(self.tmp, "agentic.ps1")
+        env = {k: v for k, v in os.environ.items() if k != "AGENTIC_PLUGIN_DIR"}
+        out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-File", script, "--where"],
+                             capture_output=True, text=True, env=env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(os.path.normcase(out.stdout.strip()), os.path.normcase(ROOT))
+
+    def test_no_powershell_script_where_scripts_are_refused(self):
+        self.assertNotIn("agentic.ps1", agentic_install.wrappers(sys.executable, powershell=False))
+
     def test_dry_run_writes_nothing(self):
         _, out = self.install("--dry-run")
         self.assertIn("would write", out)

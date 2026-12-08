@@ -57,6 +57,11 @@ through it, on one page. No such output yet: leave both empty; the PM sets them 
 7. `agentic install-cli --check`. Not OK: run `agentic install-cli`, once per machine. It
    puts `agentic` on the user's PATH, so `agentic run` works in any terminal. Relay what it
    prints: a new terminal is needed, and in VS Code a restart of VS Code.
+8. `claude plugin list --json`: no enabled entry whose `id` starts with `agentic@` means this
+   session loaded the plugin with `--plugin-dir`, so a plain `claude` will not have it. Give
+   the user the two commands that install it for good from where it is loaded now
+   (`${CLAUDE_PLUGIN_ROOT}`): `claude plugin marketplace add <that folder>`, then
+   `claude plugin install agentic@agentic`. A local folder is loaded in place: no copy to update.
 
 ## End
 
