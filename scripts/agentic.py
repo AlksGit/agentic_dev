@@ -13,6 +13,8 @@ Usage:
   agentic answer Q "réponse"            record an answer in QUEUE.md, unblock what it frees
   agentic preview [TASK ...] [--open]   one validation page of the deliveries waiting for the user
   agentic serve [--port N]              serve that page (started by preview --open)
+  agentic publish [--quiet]             state on the remote's agentic/state branch (state_remote)
+  agentic board [add|list|...]          one dashboard for all the projects of a hub (agentic board -h)
   agentic export [--out FILE]           project state as JSON (the contract for dashboards)
   agentic setup [options]               install the agentic files in a project (see --help)
   agentic run [options]                 run ready tasks headless, one claude -p each (see --help)
@@ -258,6 +260,9 @@ def main(argv):
     if argv[0] == "install-cli":
         import agentic_install
         return agentic_install.main(argv[1:])
+    if argv[0] == "board":  # the user's hubs, not one project
+        import agentic_board
+        return agentic_board.main(argv[1:])
     cfg = load_config(root)
     if argv[0] == "run":
         import agentic_run
@@ -269,6 +274,9 @@ def main(argv):
     tasks = load_tasks(tasks_dir)
     queue = parse_queue(os.path.join(tasks_dir, "QUEUE.md"))
     cmd = argv[0]
+    if cmd == "publish":
+        import agentic_publish
+        return agentic_publish.cmd_publish(root, cfg, tasks, queue, argv[1:])
     if cmd == "preview":
         import agentic_preview
         return agentic_preview.cmd_preview(root, cfg, tasks, queue, argv[1:])

@@ -59,8 +59,35 @@ Un projet silencieux depuis longtemps est grisé, pas caché.
 
 ## 6. À construire, dans l'ordre
 
-1. `agentic publish` : écrit et pousse `agentic/state` (tests sur un remote local).
-2. Appels de `publish` depuis le runner et en fin de skill.
-3. `agentic board` : liste des projets, fetch, service des JSON au tableau de bord.
+1. ~~`agentic publish` : écrit et pousse `agentic/state` (tests sur un remote local).~~ Construit.
+2. ~~Appels de `publish` depuis le runner et en fin de skill.~~ Construit.
+3. ~~`agentic board` : liste des projets, fetch, service des JSON au tableau de bord.~~ Construit.
 4. Côté dépôt du tableau de bord : le sélecteur et la lecture via `agentic board`.
 5. Plus tard : hub perso sur le NAS ; essai complet sur la machine Linux.
+
+## 7. Tel que construit
+
+- **Publier** : `state_remote` (paramètre du projet) nomme le remote ; vide, `agentic publish`
+  ne fait rien, si bien que les skills `pm`, `decide` et `dev` l'appellent en fin d'étape sans
+  condition. `state.json` porte en plus `published` : `at`, `by` (`user.name` de git), `machine`.
+  Le push est un remplacement avec bail (`--force-with-lease` sur la valeur lue juste avant) ;
+  la référence locale est `refs/agentic/state`, hors de la liste des branches.
+- **Le runner** publie après chaque événement qui compte (prise, début et fin de session,
+  question, réponse, merge, attente, arrêt) et une fois par minute pendant une session.
+- **Les hubs** : un fichier par hub, `hubs/<hub>.txt`, dans le dossier de config de
+  l'utilisateur (`%APPDATA%gentic` sous Windows, `~/.config/agentic` ailleurs,
+  `AGENTIC_CONFIG_DIR` pour forcer). Une ligne : `<url git> [<clone local>]`.
+  `agentic board add <url | dossier du clone> [--hub pro]` ; un dossier donne l'URL de son
+  remote et devient le clone local. Le hub par défaut est `pro`.
+- **Le serveur** : `agentic board [--hub pro] [--port 8770] [--refresh 45] [--ui DOSSIER] [--open]`.
+  Cache des branches d'état : `%LOCALAPPDATA%genticoard` ou `~/.cache/agentic/board`.
+  Un projet avec un clone local sur la machine est lu en direct (fichiers de tâches et
+  `events.jsonl`), les autres depuis leur branche d'état.
+- **L'API**, pour le dépôt du tableau de bord :
+  - `GET /api/projects` : une ligne par projet (`id`, `name`, `url`, `source` local ou remote,
+    `counts`, `pending`, `published`, `runner.running`, `runner.last_event`, `error`) ;
+  - `GET /api/projects/<id>/state` : l'export (contrat v1) ;
+  - `GET /api/projects/<id>/events?n=100` : les derniers événements du runner.
+- **Même origine, pas de CORS** : seul 127.0.0.1 écoute, et une page d'un autre site ne peut
+  pas lire les données. Le tableau de bord est donc servi par `agentic board` lui-même
+  (`--ui <dossier de son build>`) ; sans `--ui`, une simple liste des projets.

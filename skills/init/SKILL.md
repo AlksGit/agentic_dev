@@ -34,6 +34,8 @@ Talk to the user in French, short. Write files only through `agentic setup`.
 - Several people with their own agents on this repository: the remote they share
   (`--shared-remote origin`). Claims are then pushed there, so two runners never take the same
   task. Alone: none.
+- Show this project on the multi-project dashboard (`agentic board`): the remote to publish
+  its state to (`--state-remote origin`), on its own `agentic/state` branch. No remote: none.
 
 When the project produces something to look at (a page, an app, a plot), a second short round:
 the preview command, which renders it without a human (`--preview`), and the file or URL to
@@ -46,7 +48,7 @@ through it, on one page. No such output yet: leave both empty; the PM sets them 
 2. Integration branch missing: create it from the current branch.
 3. Run, on the integration branch:
    `agentic setup --integration <b> --check "<cmd>" --install "<cmd>" --ci <github|gitlab|none> --level <n>`
-   plus `--preview "<cmd>" --preview-open <file>` and `--shared-remote <name>` when answered. Several views (a normal and
+   plus `--preview "<cmd>" --preview-open <file>` and `--shared-remote <name>` and `--state-remote <name>` when answered. Several views (a normal and
    a large data set): afterwards, make `preview_open` a list in `.claude/agentic.json`.
    Show its output. It never overwrites; a line saying a file exists is for the user to see.
 4. `agentic index`.

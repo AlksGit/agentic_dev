@@ -59,6 +59,9 @@ commit: "Answer <ids>".
 
 ## End
 
+`agentic publish --quiet` first: the dashboards see the change (silent; nothing in a project
+without `state_remote`).
+
 Two lines: what was answered, what it unblocked. Then the next command:
 `Suivant : /agentic:dev <id>` for one freed task; when the runner is running, it picks the
 answers up by itself within a few seconds; nothing left to do: say so.

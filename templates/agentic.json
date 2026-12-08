@@ -12,5 +12,6 @@
   "runner_budget": { "max_turns": 40, "max_usd": 3 },
   "runner_parallel": 1,
   "shared_remote": "",
+  "state_remote": "",
   "private_names": []
 }
