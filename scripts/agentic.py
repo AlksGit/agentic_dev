@@ -11,9 +11,11 @@ Usage:
   agentic close ID                      mark done, move to done/, regenerate the index
   agentic current                       print the task id of the current branch
   agentic answer Q "réponse"            record an answer in QUEUE.md, unblock what it frees
+  agentic preview [TASK ...] [--open]   one preview of the deliveries waiting for a validation
   agentic export [--out FILE]           project state as JSON (the contract for dashboards)
   agentic setup [options]               install the agentic files in a project (see --help)
   agentic run [options]                 run ready tasks headless, one claude -p each (see --help)
+  agentic install-cli                   put the agentic command on this machine's PATH, once
 Python standard library only.
 """
 import json
@@ -252,6 +254,9 @@ def main(argv):
     if argv[0] == "setup":
         import agentic_setup
         return agentic_setup.main(root, argv[1:])
+    if argv[0] == "install-cli":
+        import agentic_install
+        return agentic_install.main(argv[1:])
     cfg = load_config(root)
     if argv[0] == "run":
         import agentic_run
@@ -260,6 +265,9 @@ def main(argv):
     tasks = load_tasks(tasks_dir)
     queue = parse_queue(os.path.join(tasks_dir, "QUEUE.md"))
     cmd = argv[0]
+    if cmd == "preview":
+        import agentic_preview
+        return agentic_preview.cmd_preview(root, cfg, tasks, queue, argv[1:])
     if cmd == "next-id":
         print(next_id(tasks))
         return 0

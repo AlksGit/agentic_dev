@@ -38,7 +38,10 @@ agents/
 hooks/
   hooks.json
 bin/
-  agentic                # run, index, status
+  agentic                # sur le PATH des commandes de Claude seulement
+scripts/
+  agentic_launcher.py    # copié par `agentic install-cli` dans ~/.local/bin : la commande
+                         # `agentic` de tout terminal, qui retrouve le plugin à chaque lancement
   guards/                # scripts des hooks, avec leurs tests
 templates/
   claude-md-block.md     # paramètres à ajouter au CLAUDE.md hôte

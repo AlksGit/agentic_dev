@@ -158,6 +158,11 @@ Boucle (**construit** : `scripts/agentic_run.py`, tests `tests/test_runner.py`) 
    `mesure` jugés). Puis une question `V` par livraison : critères `humain` à observer, et le
    merge en dessous du niveau 2. Oui → il coche, merge, relance build et check sur le merge,
    clôt la tâche, retire le worktree et la branche. Non → la remarque repart au dev.
+   Pour valider, l'utilisateur **voit tout d'un coup** : `agentic preview` merge toutes les
+   livraisons en attente dans un worktree jetable (`_preview`), lance `preview_command` (un
+   paramètre du projet) et `/agentic:decide` ouvre le résultat. Une branche en conflit avec
+   les autres est montrée à part, ce qui annonce le conflit de merge. Chaque critère `humain`
+   porte une ligne « à regarder », écrite par le dev dans Livré.
    **Bloquée** → question `D` avec les options du dev ; la réponse est écrite dans la Contexte
    de la tâche, sur sa branche, et la session reprend. **Échec** → question `E` : relancer ou
    reprendre la main.
