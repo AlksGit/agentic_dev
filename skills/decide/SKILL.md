@@ -20,13 +20,19 @@ Talk to the user in French, short. Record answers only through `agentic answer` 
 
 ## 2. Show, then ask
 
-Pending `V` questions: the user validates by looking, so show first, all at once.
-`agentic preview --open` merges every delivery waiting for a validation into one throwaway
-worktree, runs `preview_command` there and opens the result. Relay its report: what it
-shows, the tasks previewed apart (they conflict with the others: say so, it predicts a merge
-conflict), a failure with its output. Then ask every `V` question, its "à regarder" line
-included. No `preview_command`: give, per task, the folder and the command that shows it, and
-suggest adding `preview_command` to `.claude/agentic.json`.
+Pending `V` questions: the user validates by looking, so show first, all at once, in **one**
+browser tab. Run `agentic preview --open`, once: it merges every delivery waiting for a
+validation into a throwaway worktree, renders it, and serves one validation page (a tab per
+view, the questions on the side). It opens the page only when no tab shows it yet; an open
+tab reloads by itself.
+- Never open a file, page or app yourself, never generate an extra page: every view the user
+  needs belongs in `preview_open` (a list). A criterion needs a view that is missing: say so,
+  and suggest adding it to `preview_command` and `preview_open`.
+- Relay the report: what the page shows, the tasks previewed apart (they conflict with the
+  others: say so, it predicts a merge conflict), a failure with its output.
+- Then ask every `V` question, its "à regarder" line included.
+- No `preview_command`: give, per task, the folder and the command that shows it, and suggest
+  setting `preview_command` and `preview_open` in `.claude/agentic.json`.
 
 Up to four questions per AskUserQuestion call, in the sorted order:
 - the question as written, its options as written, the recommended one first;
