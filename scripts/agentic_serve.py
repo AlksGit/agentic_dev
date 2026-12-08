@@ -30,17 +30,17 @@ IDLE = 20 * 60
 FRESH = 6  # seconds: an open tab polls every 2 s
 
 
-def load_report(root):
+def load_report(path):
     try:
-        with open(report_path(root), encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
         return {"groups": [], "questions": [], "views": [], "configured": False}
 
 
-def version(root):
+def version(path):
     try:
-        return str(os.path.getmtime(report_path(root)))
+        return str(os.path.getmtime(path))
     except OSError:
         return "0"
 
@@ -121,6 +121,9 @@ class Server(http.server.ThreadingHTTPServer):
     def __init__(self, root, port):
         super().__init__(("127.0.0.1", port), Handler)
         self.root, self.last_request, self.last_poll = root, time.time(), 0.0
+        # Found once: a request must start no process. Started without a console (detached),
+        # every console program it ran would flash a window on Windows, at each poll.
+        self.report = report_path(root)
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -145,9 +148,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(200, json.dumps({"root": srv.root, "viewer_age": age}), "application/json")
         if path == "/agentic/version":
             srv.last_poll = time.time()
-            return self.send(200, version(srv.root))
+            return self.send(200, version(srv.report))
         if path in ("/", "/index.html"):
-            return self.send(200, page(srv.root, load_report(srv.root)), "text/html; charset=utf-8")
+            return self.send(200, page(srv.root, load_report(srv.report)), "text/html; charset=utf-8")
         if path.startswith("/view/"):
             return self.static(path[len("/view/"):])
         return self.send(404, "not found")
@@ -162,7 +165,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def static(self, rest):
         from urllib.parse import unquote
         group, _, rel = unquote(rest).partition("/")
-        dirs = {g["id"]: g["dir"] for g in load_report(self.server.root).get("groups", [])}
+        dirs = {g["id"]: g["dir"] for g in load_report(self.server.report).get("groups", [])}
         base = dirs.get(group)
         if not base:
             return self.send(404, "no such preview")
@@ -224,7 +227,8 @@ def ensure(root, cfg):
     opts = {"cwd": root, "env": env, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
             "stderr": subprocess.DEVNULL, "close_fds": True}
     if os.name == "nt":
-        opts["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        # Its own hidden console, not none: what it runs then opens no window either.
+        opts["creationflags"] = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         opts["start_new_session"] = True
     subprocess.Popen([sys.executable, SCRIPT, "serve", "--port", str(port)], **opts)
