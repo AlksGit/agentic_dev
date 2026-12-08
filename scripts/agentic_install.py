@@ -64,9 +64,10 @@ def this_terminal(folder):
     terminals of one VS Code keep the PATH VS Code started with."""
     if os.name == "nt":
         return ("New terminals get it once their application restarts (all VS Code windows: "
-                "one program). Right now, in an open PowerShell terminal:\n"
-                f'  $env:Path += ";{folder}"\n'
-                f'In Git Bash: export PATH="$PATH:$(cygpath -u \'{folder}\')"\n'
+                "one program). Right now, in the terminal already open, by its kind:\n"
+                f'  PowerShell (prompt PS C:\\...>):  $env:Path += ";{folder}"\n'
+                f'  cmd (prompt C:\\...>):            set PATH=%PATH%;{folder}\n'
+                f'  Git Bash:                        export PATH="$PATH:$(cygpath -u \'{folder}\')"\n'
                 "Then: agentic run")
     return f'Right now, in an open terminal: export PATH="{folder}:$PATH"   Then: agentic run'
 
