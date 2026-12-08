@@ -96,5 +96,8 @@ worktree, on its branch, and the task is already in-progress.
 
 ## End
 
+`agentic publish --quiet` first, except in runner mode (the runner publishes): the dashboards
+see the change (silent; nothing in a project without `state_remote`).
+
 Three lines at most: what was delivered or where it stopped, what waits for the user, then
 `Suivant : /agentic:retro <id>`, or `/agentic:dev <next ready id>`, or `/agentic:decide`.

@@ -433,7 +433,7 @@ def cmd_answer(root, cfg, tasks, queue, args):
 EXPORT_VERSION = 1
 
 
-def export_state(root, cfg, tasks, queue):
+def export_state(root, cfg, tasks, queue, base=None):
     """The contract read by dashboards. Additive changes only; bump EXPORT_VERSION otherwise."""
     out_tasks = []
     for t in tasks:
@@ -443,7 +443,7 @@ def export_state(root, cfg, tasks, queue):
             "depends_on": t.depends_on, "blocked_on": t.blocked_on, "waits_for": waits,
             "branch": t.meta.get("branch", ""),
             "owner": t.meta.get("owner", ""),
-            "path": os.path.relpath(t.path, root).replace("\\", "/"),
+            "path": os.path.relpath(t.path, base or root).replace("\\", "/"),
             "criteria": [{"id": a["id"], "text": a["text"], "method": a["method"],
                           "done": a["done"] in "xX"} for a in t.criteria],
             "reviews": len(re.findall(r"^### Revue \d+", read(t.path), re.M)),

@@ -88,6 +88,9 @@ Code, tests, branches, merge, push, any file outside `tasks_dir` and `decisions_
 
 ## End
 
+`agentic publish --quiet` first: the dashboards see the change (silent; nothing in a project
+without `state_remote`).
+
 Three lines at most: what was written (ids), what waits in the queue, then the next command:
 - `Suivant : /agentic:dev TASK-<n>` to code one with the user;
 - `Suivant : agentic run`, in a second terminal, when several tasks are ready;

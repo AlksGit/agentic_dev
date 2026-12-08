@@ -66,6 +66,11 @@ def git(cwd, *args, timeout=300):
     return out.returncode, (out.stdout + out.stderr).strip()
 
 
+# The events after which the published state is refreshed (agentic publish).
+PUBLISH_ON = {"runner_start", "task_claimed", "session_start", "session_end", "question", "answer",
+              "task_merged", "idle", "runner_stop"}
+
+
 def ancestor(a, b, cwd):
     """True when commit a is an ancestor of (or equal to) commit b."""
     return git(cwd, "merge-base", "--is-ancestor", a, b)[0] == 0
@@ -249,14 +254,32 @@ class Runner:
         self.remote = (cfg.get("shared_remote") or "").strip()
         self.fetched_at = 0.0
         self.remote_down = False
+        self.publish_due, self.published_at = False, 0.0
 
     # ---- output ----------------------------------------------------------------------
 
     def emit(self, event, task=None, **data):
+        if event in PUBLISH_ON:
+            self.publish_due = True
         line = json.dumps({"ts": stamp(), "type": event, "task": task, **data}, ensure_ascii=False)
         with self.lock:
             with open(os.path.join(self.dir, "events.jsonl"), "a", encoding="utf-8", newline="\n") as f:
                 f.write(line + "\n")
+
+    def publish_state(self, force=False):
+        """The project's state on its remote for `agentic board` (state_remote): at every event
+        that matters, and once a minute while sessions run, so the last tool shows."""
+        if not (self.cfg.get("state_remote") or "").strip():
+            return
+        now = time.time()
+        if not (force or self.publish_due or (self.sessions and now - self.published_at >= 60)):
+            return
+        self.publish_due, self.published_at = False, now
+        import agentic_publish
+        tasks, queue = self.load(self.control)
+        ok, message = agentic_publish.publish(self.root, self.cfg, tasks, queue, base=self.control)
+        if not ok:
+            self.say(f"état non publié : {message}")
 
     def say(self, message, task=None):
         with self.lock:
@@ -748,6 +771,7 @@ class Runner:
             if st and st["status"] == "resume":
                 self.launch(task.id, st)
             acted = True
+        self.publish_state()
         return acted
 
     def idle_report(self):
@@ -801,6 +825,7 @@ class Runner:
                     time.sleep(0.5)
                     continue
                 self.idle_report()
+                self.publish_state()
                 if self.once:
                     break
                 before = self.tip()
@@ -817,6 +842,7 @@ class Runner:
         finally:
             self.save()
             self.emit("runner_stop")
+            self.publish_state(force=True)
         return 0
 
 
