@@ -10,6 +10,7 @@ to the system PATH. Elsewhere, the line to add to the shell profile is printed.
 """
 import os
 import stat
+import subprocess
 import sys
 
 PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,13 +29,31 @@ def on_path(folder, path_value):
                for p in path_value.split(os.pathsep) if p)
 
 
-def wrappers(python):
+def wrappers(python, powershell=False):
     cmd = f'@echo off\r\n"{python}" "%~dp0agentic_launcher.py" %*\r\n'
     sh = f'#!/usr/bin/env sh\nexec "{python}" "$(dirname "$0")/agentic_launcher.py" "$@"\n'
     files = {"agentic": sh}
     if os.name == "nt":
         files["agentic.cmd"] = cmd
+    if powershell:
+        # PowerShell runs agentic.ps1 before agentic.cmd (as with npm): no batch file, so no
+        # "Terminate batch job (Y/N)?" on Ctrl+C. cmd itself always asks for a .cmd.
+        files["agentic.ps1"] = f'& "{python}" "$PSScriptRoot\\agentic_launcher.py" @args\r\nexit $LASTEXITCODE\r\n'
     return files
+
+
+def powershell_runs_scripts():
+    """Whether PowerShell runs a local .ps1. If not, an agentic.ps1 would shadow agentic.cmd
+    with an error, so it is not written."""
+    if os.name != "nt":
+        return False
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", "Get-ExecutionPolicy"],
+                             capture_output=True, text=True, timeout=30,
+                             creationflags=subprocess.CREATE_NO_WINDOW).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out in ("RemoteSigned", "Unrestricted", "Bypass")
 
 
 def add_to_user_path_windows(folder):
@@ -95,7 +114,7 @@ def main(args):
     if "--check" in args:
         return check(folder)
     dry = "--dry-run" in args
-    files = wrappers(sys.executable)
+    files = wrappers(sys.executable, powershell_runs_scripts())
     with open(LAUNCHER, encoding="utf-8") as f:
         files["agentic_launcher.py"] = f.read()
     files["agentic-plugin-dir"] = PLUGIN + "\n"

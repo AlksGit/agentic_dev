@@ -41,7 +41,8 @@ def dump_json(path, data):
 
 
 def installed_from_marketplace():
-    """False when the plugin runs from a working copy (claude --plugin-dir): then the project
+    """False when the plugin runs from a working copy (--plugin-dir, or a marketplace added from
+    a local clone, loaded in place): then the project
     must not also declare the marketplace, or two copies of the plugin would load."""
     parts = os.path.normcase(PLUGIN).replace("\\", "/").split("/")
     return "plugins" in parts and "cache" in parts
