@@ -1,13 +1,13 @@
 # Travailler à plusieurs sur un même projet
 
 Plusieurs personnes, chacune avec ses agents, sur un même dépôt. Deux problèmes distincts :
-ne pas prendre la même tâche, et se parler (questions techniques, revues de code). Rien de
-ceci n'est construit ; c'est le prochain lot après le tableau de bord (voir §5).
+ne pas prendre la même tâche, et se parler (questions techniques, revues de code). Le §1 est
+construit ; le reste est à construire (voir §5).
 
-## 1. Ne pas prendre la même tâche
+## 1. Ne pas prendre la même tâche (construit)
 
-Aujourd'hui le runner prend une tâche par un commit `Start TASK-n` sur la branche
-d'intégration **locale** : deux runners sur deux machines peuvent prendre la même.
+Sans réglage, le runner prend une tâche par un commit `Start TASK-n` sur la branche
+d'intégration **locale** : deux runners sur deux machines pourraient prendre la même.
 
 - La prise est **poussée** sur le dépôt partagé. Push refusé (quelqu'un a publié entre-temps) :
   le runner récupère l'intégration, relit l'état et choisit à nouveau. Git sert de verrou ;
@@ -18,6 +18,14 @@ d'intégration **locale** : deux runners sur deux machines peuvent prendre la m�
   d'office.
 - Activé par un paramètre du projet (`shared_remote`, le remote partagé) ; sans lui, rien ne
   change pour un projet à une personne.
+- Toute écriture du runner sur l'intégration (prise, question, merge) suit le même chemin :
+  récupérer le remote, partir de son état (merge si les deux ont divergé ; conflit : signalé à
+  l'utilisateur, rien n'est forcé), écrire, pousser, puis avancer la branche locale. Remote
+  injoignable : la tâche n'est pas refusée, le runner réessaie plus tard. Entre deux écritures,
+  il avance la branche locale sur le remote au plus toutes les 30 s, pour voir les prises des
+  autres.
+- À la main, `agentic start` vérifie sur le remote que la tâche est encore libre et que la
+  branche locale est à jour, puis ajoute le push à la liste des commandes.
 
 ## 2. Se parler par les issues
 
@@ -81,8 +89,8 @@ tâche en ferait une seconde copie, qui diverge. La visibilité vient du tableau
 
 ## 5. À construire, dans l'ordre
 
-1. Prise poussée sur le remote partagé, champ `owner`, tests avec deux runners sur un remote
-   local.
+1. ~~Prise poussée sur le remote partagé, champ `owner`, tests avec deux runners sur un remote
+   local.~~ Construit.
 2. Lecture des issues attribuées (`gh` d'abord), question `I` dans la file, publication et
    réattribution après validation.
 3. Issue sortante liée à une tâche qui attend.

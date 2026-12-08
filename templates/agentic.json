@@ -11,5 +11,6 @@
   "autonomy_level": 1,
   "runner_budget": { "max_turns": 40, "max_usd": 3 },
   "runner_parallel": 1,
+  "shared_remote": "",
   "private_names": []
 }

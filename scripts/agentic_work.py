@@ -211,6 +211,10 @@ def cmd_start(root, cfg, tasks, queue, args):
             else:
                 errors.append(f"depends on {dep} ({d.state if d else 'missing'}); "
                               f"to stack on its branch: --from {dep}")
+    rel = os.path.relpath(task.path, root).replace("\\", "/")
+    remote = (cfg.get("shared_remote") or "").strip()
+    if remote and not errors and "--pushed-by-caller" not in args:  # the runner arbitrates by its push
+        errors += shared_claim_errors(root, remote, integration(cfg), rel)
     if errors:
         for e in errors:
             print(f"{task.id}: {e}")
@@ -218,16 +222,43 @@ def cmd_start(root, cfg, tasks, queue, args):
     slug = os.path.basename(task.path)[len(task.id) + 1:-3]
     branch = f"{kind}/{task.id.lower()}-{slug}"[:80]
     text = set_meta(set_meta(read(task.path), "state", "in-progress"), "branch", branch)
+    owner = git(root, "config", "user.name")[1]
+    if owner:
+        text = set_meta(text, "owner", owner)
     write(task.path, text)
-    rel = os.path.relpath(task.path, root).replace("\\", "/")
     print(f"{task.id}: in-progress, branch {branch} from {base}")
     if base != integration(cfg):
         print(f"Stacked on {stack}: say so to the user; propagate its changes by merge, never rebase.")
     print("Next, exactly:")
     print(f"  git add {rel}")
     print(f'  git commit -m "Start {task.id}"')
+    if remote:
+        print(f"  git push {remote} {integration(cfg)}   (shared project: this push is the claim; rejected means")
+        print(f"     someone published first: git reset --hard {remote}/{integration(cfg)}, then agentic start again)")
     print(f"  git checkout -b {branch} {base}")
     return 0
+
+
+def shared_claim_errors(root, remote, integ, rel):
+    """A shared project: the task must still be free on the remote, and HEAD must contain
+    everything the remote has, or the claim's push would be rejected anyway."""
+    ref = f"refs/remotes/{remote}/{integ}"
+    code, _ = git(root, "fetch", "-q", remote, f"+refs/heads/{integ}:{ref}")
+    if code:
+        if git(root, "ls-remote", "--exit-code", "--heads", remote, integ)[0] == 2:
+            return []  # the remote has no integration branch yet: the first push creates it
+        return [f"shared project: {remote} cannot be reached, so the claim cannot be checked; retry online"]
+    errors = []
+    code, text = git(root, "show", f"{ref}:{rel}")
+    if code == 0:
+        state = re.search(r"^state:\s*(\S+)", text, re.M)
+        owner = re.search(r"^owner:\s*(.+)$", text, re.M)
+        if state and state.group(1) != "ready":
+            who = f", taken by {owner.group(1).strip()}" if owner else ""
+            errors.append(f"on {remote}/{integ} its state is '{state.group(1)}'{who}")
+    if git(root, "merge-base", "--is-ancestor", ref, "HEAD")[0] != 0:
+        errors.append(f"{remote}/{integ} has commits you lack: git pull --ff-only {remote} {integ} first")
+    return errors
 
 
 def cmd_state(root, cfg, tasks, queue, args):
@@ -411,6 +442,7 @@ def export_state(root, cfg, tasks, queue):
             "id": t.id, "title": t.title, "state": t.state,
             "depends_on": t.depends_on, "blocked_on": t.blocked_on, "waits_for": waits,
             "branch": t.meta.get("branch", ""),
+            "owner": t.meta.get("owner", ""),
             "path": os.path.relpath(t.path, root).replace("\\", "/"),
             "criteria": [{"id": a["id"], "text": a["text"], "method": a["method"],
                           "done": a["done"] in "xX"} for a in t.criteria],

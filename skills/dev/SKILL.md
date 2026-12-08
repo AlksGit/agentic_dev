@@ -18,7 +18,9 @@ Talk to the user in French, short; code, comments, identifiers and commits in En
    ready, waits for a queue answer, or depends on unfinished work; relay its reason to the
    user. When it says the dependency can be stacked, ask the user before using `--from`.
 4. Run exactly the commands it prints: commit the task file, create the branch. The branch
-   comes first: the `branch_first` hook blocks any edit on the integration branch.
+   comes first: the `branch_first` hook blocks any edit on the integration branch. A shared
+   project (`shared_remote`) adds a push: it is the claim, so do it before the branch. Rejected:
+   someone published first; follow what `agentic start` printed, then start again.
 
 ## Build
 
