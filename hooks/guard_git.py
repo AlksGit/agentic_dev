@@ -3,7 +3,8 @@
 Reads the hook payload on stdin. Blocks destructive git (exit 2, reason on stderr),
 and asks the user before anything lands on the integration branch (JSON on stdout).
 This is a safety net, not a sandbox: permissions.deny in the host project is the
-second layer.
+second layer. Only active in a project initialised with .claude/agentic.json: a plugin
+installed for the user runs its hooks in every project, and the others did not ask for it.
 """
 import json
 import os
@@ -157,6 +158,15 @@ def integration_branches(project_dir):
     return DEFAULT_INTEGRATION
 
 
+def toplevel(cwd):
+    try:
+        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=cwd or None,
+                             capture_output=True, text=True, timeout=5)
+        return out.stdout.strip() if out.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def current_branch(cwd):
     try:
         out = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=cwd or None,
@@ -173,6 +183,8 @@ def main():
         return 0
     cwd = payload.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
+    if not any(os.path.exists(os.path.join(d, ".claude", "agentic.json")) for d in (project, toplevel(cwd)) if d):
+        return 0
     decision, reason = evaluate(command, current_branch(cwd), integration_branches(project))
     if decision == DENY:
         print(f"agentic guard_git: {reason}", file=sys.stderr)

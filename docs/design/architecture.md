@@ -83,7 +83,7 @@ tenu par le subagent en lecture seule, la validation par une question à choix.
 | Hook | Événement | Effet |
 |---|---|---|
 | `status` | SessionStart | affiche tâches en cours, file en attente, état du runner |
-| `guard_git` | PreToolUse `Bash\|PowerShell` | bloque git destructif, `git add -A` / `.`, `commit -a`, `git -C` ; demande (`ask`) avant push ou merge vers l'intégration. **Construit**, avec ses tests |
+| `guard_git` | PreToolUse `Bash\|PowerShell` | dans un projet agentic seulement (`.claude/agentic.json`) : bloque git destructif, `git add -A` / `.`, `commit -a`, `git -C` ; demande (`ask`) avant push ou merge vers l'intégration. **Construit**, avec ses tests |
 | `branch_first` | PreToolUse `Edit\|Write\|MultiEdit\|NotebookEdit` | bloque l'écriture sur la branche d'intégration, sauf dans `tasks_dir` et `decisions_log`. **Construit** |
 | `verify_on_stop` | Stop | sur une branche de tâche en revue : relance `agentic verify` si le code a changé depuis la dernière vérification verte, et bloque la fin si elle échoue. **Construit** |
 
