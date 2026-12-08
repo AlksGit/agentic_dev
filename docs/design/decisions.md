@@ -3,6 +3,17 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-028 · Une session à court de tours est continuée, pas déclarée en échec — acceptée
+- **Contexte** : à l'essai, une grosse tâche a épuisé ses 40 tours en plein travail ; le runner
+  a demandé « la session a échoué. Relancer ? », question dont la réponse est toujours oui.
+- **Alternatives** : relever `max_turns` (déplace le problème, et une session longue coûte plus
+  cher en contexte) ; supprimer la limite.
+- **Justification** : la limite par session reste (elle borne une session qui s'égare), mais
+  l'atteindre relance une session qui reprend depuis la branche. Les deux vrais risques ont
+  leur garde-fou : tourner en rond (le compteur sans progrès, D-025) et dépenser sans fin (un
+  plafond par tâche, une question au-delà).
+- **Réversibilité** : facile.
+
 ## D-027 · À plusieurs : prise de tâche poussée, conversations par issues attribuées — acceptée
 - **Contexte** : des collègues font dialoguer leurs agents par les issues d'un dépôt commun
   (questions techniques, revues de code), la conversation passant par l'attribution. Le
