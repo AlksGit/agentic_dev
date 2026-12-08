@@ -30,6 +30,12 @@ puis, dans `claude` : `/agentic:init` pour un projet sans système d'agents, ou
 
 Chaque nouveau clone du projet refait `claude plugin install` une fois.
 
+`/agentic:init` installe aussi, une fois par machine, la commande `agentic` dans
+`~/.local/bin` (ajouté au PATH utilisateur sous Windows ; ligne à ajouter au profil du shell
+sous Linux, affichée). Elle retrouve le plugin à chaque lancement : une mise à jour ne la
+casse pas. À la main : `agentic install-cli`, ou depuis un clone
+`python <clone>/scripts/agentic.py install-cli`.
+
 ## Essayer depuis un clone de ce dépôt
 
 Dans le projet à équiper, lancer Claude Code avec le plugin chargé depuis le clone (les
@@ -55,7 +61,7 @@ Pas besoin de les retenir : `/agentic:help` les liste et dit laquelle sert maint
 | `/agentic:status` | où on en est |
 | `/agentic:orchestrator` | travail sans code |
 | `/agentic:retro`, `/agentic:lesson` | tirer et remonter une leçon |
-| runner (second terminal) | enchaîner les tâches prêtes ; `/agentic:help` donne la commande exacte |
+| `agentic run` (second terminal) | enchaîner les tâches prêtes |
 
 ## Ce que fait `guard_git`
 

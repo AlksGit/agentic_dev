@@ -41,6 +41,11 @@ Talk to the user in French, short; code, comments, identifiers and commits in En
 - Never tick a criterion yourself, never edit the Vérification or Validations blocks.
 - Self-review of `git diff <integration>...HEAD`: only files this task needs; no debug
   leftovers, dead code, commented-out code or secrets; names and comments in English.
+- `humain` criteria: the user must be able to see them without asking how. If
+  `preview_command` is set, run it once: it must succeed and show your change. Under `## Livré`,
+  write `### À regarder`, one line per `humain` criterion: `- AC<k> : <where, what to do>`
+  (« carte TASK-003 en haut à gauche, la survoler »). No preview command: say there which
+  command shows it.
 - Commit the task file.
 
 ## Review

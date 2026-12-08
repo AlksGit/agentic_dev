@@ -5,6 +5,7 @@ the dev skill would in runner mode. What it does is set by a line in the task's 
   fake: deliver   commit a file, verify, go to review, record an accepted review
   fake: block     ask a question, unless the Contexte already holds a Décision
   fake: fail      stop without a result line, unless relaunched
+  fake: shared    deliver, also writing shared.txt, so that two such branches conflict
 """
 import json
 import os
@@ -52,6 +53,10 @@ def main():
     os.makedirs("__pycache__", exist_ok=True)  # an untracked leftover, as real test runs leave
     with open(os.path.join("__pycache__", "x.pyc"), "w") as f:
         f.write("cache")
+    if mode == "shared":  # every such task writes the same file: their branches conflict
+        with open("shared.txt", "w", encoding="utf-8") as f:
+            f.write(f"{tid}\n")
+        run("git", "add", "shared.txt")
     run("git", "add", f"{tid}.txt")
     run("git", "commit", "-q", "-m", f"Implement {tid}")
     agentic("state", tid, "in-progress")
@@ -61,6 +66,8 @@ def main():
         text = f.read()
     n = len(re.findall(r"^### Revue \d+", text, re.M)) + 1
     if "## Revue" not in text:
+        if "vérif : humain" in text:
+            text = text.rstrip("\n") + "\n\n### À regarder\n- AC2 : en haut à gauche, la survoler\n"
         text = text.rstrip("\n") + "\n\n## Revue\n"
     text = text.rstrip("\n") + f"\n\n### Revue {n} — acceptée\nRien à redire.\n"
     with open(path, "w", encoding="utf-8", newline="\n") as f:

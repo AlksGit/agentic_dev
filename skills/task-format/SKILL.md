@@ -65,6 +65,7 @@ Pourquoi, en trois lignes. Pourquoi chaque dépendance. Décision d'origine s'il
 3. The developer never ticks their own criteria: `auto` is ticked by the verification step,
    `mesure` by the reviewer reading the number, `humain` by the user.
 4. No evidence, not validated. Evidence goes in Livré, one line per AC.
+   A `humain` AC also gets a line in Livré's `### À regarder`: where and what to look at.
 5. Frozen once `ready`. Changing one is a scope change: user's explicit OK, noted in Contexte.
 
 A task is valid when every AC is proven and the Definition of Done holds.

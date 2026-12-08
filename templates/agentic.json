@@ -4,8 +4,11 @@
   "decisions_log": "docs/decisions.md",
   "check_command": "pytest -q",
   "build_command": "",
+  "preview_command": "",
+  "preview_open": "",
   "generated_paths": [],
   "autonomy_level": 1,
   "runner_budget": { "max_turns": 40, "max_usd": 3 },
+  "runner_parallel": 1,
   "private_names": []
 }

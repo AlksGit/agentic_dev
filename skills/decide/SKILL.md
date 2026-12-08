@@ -18,7 +18,15 @@ Talk to the user in French, short. Record answers only through `agentic answer` 
 3. Nothing pending: say so in one line, then `Suivant : /agentic:help`.
 4. Show a compact table: id, question, débloque, en attente depuis.
 
-## 2. Ask
+## 2. Show, then ask
+
+Pending `V` questions: the user validates by looking, so show first, all at once.
+`agentic preview --open` merges every delivery waiting for a validation into one throwaway
+worktree, runs `preview_command` there and opens the result. Relay its report: what it
+shows, the tasks previewed apart (they conflict with the others: say so, it predicts a merge
+conflict), a failure with its output. Then ask every `V` question, its "à regarder" line
+included. No `preview_command`: give, per task, the folder and the command that shows it, and
+suggest adding `preview_command` to `.claude/agentic.json`.
 
 Up to four questions per AskUserQuestion call, in the sorted order:
 - the question as written, its options as written, the recommended one first;

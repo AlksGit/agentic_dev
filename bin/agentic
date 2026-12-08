@@ -1,3 +1,5 @@
 #!/usr/bin/env sh
-# agentic command line, see scripts/agentic.py
-exec python "$(dirname "$0")/../scripts/agentic.py" "$@"
+# agentic command line, see scripts/agentic.py. Linux often has python3 but no python.
+script="$(dirname "$0")/../scripts/agentic.py"
+if command -v python3 >/dev/null 2>&1; then exec python3 "$script" "$@"; fi
+exec python "$script" "$@"

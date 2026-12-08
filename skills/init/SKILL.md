@@ -29,18 +29,27 @@ Talk to the user in French, short. Write files only through `agentic setup`.
 - CI: only if there is a remote. GitHub Actions or GitLab CI according to the remote, or none.
 - Autonomy level: 1 (recommended: you validate framing, human criteria and merges), 0, or 2.
 
+When the project produces something to look at (a page, an app, a plot), a second short round:
+the preview command, which renders it without a human (`--preview`), and the file or URL to
+open (`--preview-open`). `/agentic:decide` shows every delivery waiting for a validation
+through it, on one page. No such output yet: leave both empty; the PM sets them later.
+
 ## 3. Install
 
 1. No commit yet: commit nothing of the user's; setup files will form the first commit.
 2. Integration branch missing: create it from the current branch.
 3. Run, on the integration branch:
    `agentic setup --integration <b> --check "<cmd>" --ci <github|gitlab|none> --level <n>`
+   plus `--preview "<cmd>" --preview-open <file>` when answered.
    Show its output. It never overwrites; a line saying a file exists is for the user to see.
 4. `agentic index`.
 5. Run the check command once and report the result. Red on an empty project is expected;
    say so instead of hiding it.
 6. Stage exactly the paths setup printed, plus the index, and commit:
    "Install the agentic agent system".
+7. `agentic install-cli --check`. Not OK: run `agentic install-cli`, once per machine. It
+   puts `agentic` on the user's PATH, so `agentic run` works in any terminal. Relay what it
+   prints: a new terminal is needed, and in VS Code a restart of VS Code.
 
 ## End
 

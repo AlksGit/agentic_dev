@@ -20,10 +20,10 @@ Answer in French. Show this table, then the "Maintenant" line.
 | envoyer une leçon générique au dépôt du système | `/agentic:lesson` |
 | revoir cette liste | `/agentic:help` |
 
-Pour enchaîner les tâches prêtes sans toi, dans un second terminal : le runner. Run
-`agentic run --how` and show the two lines it prints, ready to paste (the runner lives in the
-plugin folder, not on the user's PATH). It stops when only the user can unblock the work and
-says which questions wait.
+Pour enchaîner les tâches prêtes sans toi, dans un second terminal : `agentic run`. It stops
+when only the user can unblock the work and says which questions wait. Run
+`agentic run --how` first and show the lines it prints: when the command is not installed on
+this machine yet, they say so and give the one-time `agentic install-cli`.
 
 Rappelle aussi : pas besoin de retenir les commandes. Décrire ce qu'on veut suffit, et chaque
 étape se termine en donnant la commande suivante. `/agentic:` puis Tab liste tout.

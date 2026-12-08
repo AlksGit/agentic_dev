@@ -37,7 +37,7 @@ DATE_RE = re.compile(r"\s*\(\d{4}-\d\d-\d\d \d\d:\d\d\)\s*$")
 ACTIVE = ("running", "resume", "deliver", "merging", "waiting", "asking")
 
 USAGE = """usage: agentic run [options]
-  --parallel N       sessions at the same time (default 1)
+  --parallel N       sessions at the same time (default runner_parallel, else 1)
   --level 1|2        autonomy level, overrides autonomy_level (2: merge without asking)
   --max-turns N      per session (default runner_budget.max_turns, else 40)
   --budget USD       per session (default runner_budget.max_usd, else 3)
@@ -79,6 +79,38 @@ def load_state(root):
             return json.load(f)
     except (OSError, ValueError):
         return {"tasks": {}}
+
+
+def look_at(task_text):
+    """{AC id: where to look} from the '### À regarder' block the developer writes in Livré."""
+    bounds = work.section_bounds(task_text, "Livré")
+    if not bounds:
+        return {}
+    body = task_text[bounds[0]:bounds[1]]
+    m = re.search(r"^### À regarder\s*$(.*?)(?=^### |\Z)", body, re.M | re.S)
+    out = {}
+    for line in (m.group(1) if m else "").splitlines():
+        item = re.match(r"^- (AC\d+)\s*[:·—-]\s*(.+)$", line.strip())
+        if item:
+            out[item.group(1)] = item.group(2).strip()
+    return out
+
+
+def exclude_worktrees(root):
+    """Keep .claude/worktrees out of the user's git status, without a versioned change."""
+    code, common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if code:
+        return
+    exclude = os.path.join(common, "info", "exclude")
+    os.makedirs(os.path.dirname(exclude), exist_ok=True)
+    try:
+        with open(exclude, encoding="utf-8") as f:
+            if "/.claude/worktrees/" in f.read().split():
+                return
+    except OSError:
+        pass
+    with open(exclude, "a", encoding="utf-8", newline="\n") as f:
+        f.write("\n/.claude/worktrees/\n")
 
 
 def stamp():
@@ -143,10 +175,11 @@ class Session(threading.Thread):
                                              encoding="utf-8", errors="replace")
                 self.proc.stdin.write(self.prompt)
                 self.proc.stdin.close()
-                for line in self.proc.stdout:
-                    log.write(line)
-                    log.flush()
-                    self.handle(line)
+                with self.proc.stdout:
+                    for line in self.proc.stdout:
+                        log.write(line)
+                        log.flush()
+                        self.handle(line)
                 self.proc.wait()
         except OSError as e:
             self.error = f"cannot start claude: {e}"
@@ -184,7 +217,7 @@ class Runner:
         self.tasks_rel = cfg.get("tasks_dir", "tasks").strip("/")
         budget = cfg.get("runner_budget") or {}
         self.level = opt(args, "--level", cfg.get("autonomy_level", 1), int)
-        self.parallel = max(1, opt(args, "--parallel", 1, int))
+        self.parallel = max(1, opt(args, "--parallel", cfg.get("runner_parallel", 1), int))
         self.max_turns = opt(args, "--max-turns", budget.get("max_turns", 40), int)
         self.budget = opt(args, "--budget", budget.get("max_usd", 3), float)
         self.max_sessions = opt(args, "--max-sessions", 4, int)
@@ -230,16 +263,7 @@ class Runner:
 
     def prepare(self):
         os.makedirs(os.path.join(self.dir, "logs"), exist_ok=True)
-        exclude = os.path.join(os.path.dirname(os.path.dirname(self.dir)), "info", "exclude")
-        os.makedirs(os.path.dirname(exclude), exist_ok=True)
-        try:
-            with open(exclude, encoding="utf-8") as f:
-                present = "/.claude/worktrees/" in f.read().split()
-        except OSError:
-            present = False
-        if not present:
-            with open(exclude, "a", encoding="utf-8", newline="\n") as f:
-                f.write("\n/.claude/worktrees/\n")
+        exclude_worktrees(self.root)
         git(self.root, "worktree", "prune")
         if not os.path.isdir(os.path.join(self.control, ".git")) and not os.path.isfile(os.path.join(self.control, ".git")):
             code, out = git(self.root, "worktree", "add", "--detach", self.control, self.integ)
@@ -516,9 +540,14 @@ class Runner:
             what = (f"valider {', '.join(st['human'])}" if human else "")
             merge = f"merger dans {self.integ}" if self.level < 2 else ""
             question = f"{tid} livrée : {' et '.join(x for x in (what, merge) if x)} ?"
-            context = f"{task.title} ; branche {st['branch']}, à voir dans {st['worktree']}"
+            look = look_at(work.read(task.path))
+            context = f"{task.title} ; branche {st['branch']}"
+            context += " ; aperçu commun : agentic preview --open" if self.cfg.get("preview_command") \
+                else f", à voir dans {st['worktree']}"
             for a in human:
                 context += f" ; {a['id']} : {a['text']} {a['detail'].strip()}"
+                if look.get(a["id"]):
+                    context += f" → à regarder : {look[a['id']]}"
             yes = "Validé" + (", merger" if self.level < 2 else "") + " (recommandé)"
             self.ask(tid, st, "V", question, context, [yes, "Refusé : dis ce qui ne va pas"], "validation")
             return
@@ -692,8 +721,13 @@ def main(root, cfg, args):
         print(USAGE)
         return 0
     if "--how" in args:
+        import agentic_install
         print(f'cd "{root}"')
-        print(f'python "{SCRIPT}" run')
+        if agentic_install.check(agentic_install.default_folder()) == 0:
+            print("agentic run")
+        else:
+            print(f'python "{SCRIPT}" run')
+            print("(once per machine, to type only `agentic run`: agentic install-cli)")
         return 0
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
