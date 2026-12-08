@@ -48,8 +48,8 @@ def version(root):
 def tabs(report):
     """[(tab id, label, src or None, error lines)] for every group and view."""
     out = []
-    views = report.get("views") or []
     for g in report.get("groups", []):
+        views = g.get("views", report.get("views")) or []
         if not g.get("ok"):
             out.append((f"{g['id']}-0", g["label"], None, g.get("output") or ["preview failed"]))
             continue

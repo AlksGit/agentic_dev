@@ -65,6 +65,15 @@ def render(cwd, cfg):
     return True, []
 
 
+def own_config(path, cfg):
+    """The settings a worktree's own branch carries, over the project's; the project's if none."""
+    try:
+        with open(os.path.join(path, ".claude", "agentic.json"), encoding="utf-8") as f:
+            return {**cfg, **json.load(f)}
+    except (OSError, ValueError):
+        return cfg
+
+
 def report_path(root):
     d = runner_dir(root)
     return os.path.join(d, "preview.json") if d else ""
@@ -97,10 +106,14 @@ def build(root, cfg, tasks, queue, only=None):
         ok, output = render(path, cfg)
         report["groups"].append({"id": "common", "label": f"{integration} + {', '.join(included) or '—'}",
                                  "tasks": included, "dir": path, "ok": ok, "output": output, "apart": False})
+        clash = f"conflit avec {integration}" if not included else "conflit avec l'aperçu commun"
         for tid in apart:
             own = os.path.join(root, *WORKTREES.split("/"), tid)
-            ok, output = render(own, cfg) if os.path.isdir(own) else (False, [f"no worktree for {tid}"])
-            report["groups"].append({"id": tid, "label": f"{tid} seule (conflit avec l'aperçu commun)",
+            # The branch is shown as it is, so with its own settings: a preview command added
+            # on the integration branch since the task started does not exist there yet.
+            mine = own_config(own, cfg)
+            ok, output = render(own, mine) if os.path.isdir(own) else (False, [f"no worktree for {tid}"])
+            report["groups"].append({"id": tid, "label": f"{tid} seule ({clash})", "views": views_of(mine),
                                      "tasks": [tid], "dir": own, "ok": ok, "output": output, "apart": True})
     path = report_path(root)
     if path:
