@@ -16,6 +16,8 @@ project that scripts SOLIDWORKS. Design rules that do not depend on the tool are
   machine; never assume it from the task.
 - A native part with a feature tree is the deliverable when someone will edit it; a STEP alone
   imports as a dumb solid.
+- Reading properties, configurations or references needs no session: the Document Manager API
+  does it without SOLIDWORKS running, but needs a licence key no older than the files' version.
 
 ## The application belongs to the user
 
@@ -40,7 +42,9 @@ Closing through the API discards unsaved changes without asking. This rule comes
   calls upstream looks like an API limitation downstream.
 - Some calls return nothing even on success: verify those by their effect.
 - Read the whole signature, and the highest-numbered version of the method, before deciding a
-  feature cannot do something.
+  feature cannot do something. Never write a member the help marks obsolete.
+- For speed out of process, set `CommandInProgress` around a batch of calls and suspend the
+  view's graphics update; restore both in a `finally`.
 - Read `references/com-binding.md` when connecting or launching, generating bindings, passing
   null objects, output parameters or numeric arguments, or when a call fails with a type
   mismatch or "server execution failed".
@@ -68,7 +72,8 @@ Closing through the API discards unsaved changes without asking. This rule comes
 - Volume says how much, never where: also check a position (a face height, a body's box).
 - Count solid bodies at the end of every part and require one, unless the part is meant to be
   multibody.
-- Rebuild and read the feature errors; a part with a rebuild error is not done.
+- Rebuild and read each feature's error code; the rebuild call can answer true over a broken
+  tree. A part with a rebuild error is not done.
 - Prove the tree is editable: drive a real dimension, rebuild, check the geometry followed,
   restore, then save.
 

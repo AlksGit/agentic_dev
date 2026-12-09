@@ -9,13 +9,15 @@ Check against the room that remains once the contents are inside, not the empty 
 
 | Check | Rule of thumb | Compare with |
 |---|---|---|
-| Boss outside diameter, self-tapping screw in plastic | about 2 × thread diameter | radial room between contents and outer wall |
-| Pilot hole, self-tapping in plastic | about 0.8 × thread diameter, tuned on a coupon | the supplier's chart for the material |
-| Thread engagement | about 2 × thread diameter in plastic, 1–1.5 × in metal | depth available under the head |
-| Head and seat | head diameter and height from the standard, plus a counterbore clearance | wall thickness, half the part height |
-| Heat-set insert | insert outer diameter + wall of about 1.5–2 × the insert wall | the same radial room |
-| Clearance hole | thread diameter + about 10 % (fine/medium fit) | the part it passes through |
+| Boss outside diameter, screw for plastics (PT type) | about 2 × thread diameter | radial room between contents and outer wall |
+| Pilot hole, screw for plastics | about 0.8 × thread diameter (up to 0.88 × in filled or hard plastics), tuned on a coupon | the screw maker's chart for the material |
+| Thread engagement | about 2 × thread diameter in plastic, 1–1.5 × in steel, more in soft alloys | depth available under the head |
+| Head and seat | from the standard: ISO 4762 socket head M3/M4/M5/M6 Ø 5.5/7/8.5/10, height = d; ISO 7380 button head Ø 5.7/7.6/9.5/10.5, height 1.65/2.2/2.75/3.3; plus a counterbore clearance | wall thickness, half the part height |
+| Heat-set insert hole | the insert maker's table (a common M3 insert, Ø 4.6 mm, takes a 4.0 mm hole), depth = insert length + at least 1 mm; printed holes tuned on a coupon | the insert's drawing |
+| Heat-set insert boss | at least about 1.6 mm, or 3–4 perimeters, of solid wall around the insert | the same radial room |
+| Clearance hole | ISO 273 fine/medium/coarse: M3 3.2/3.4/3.6, M4 4.3/4.5/4.8, M5 5.3/5.5/5.8, M6 6.4/6.6/7.0; a printed hole adds its coupon allowance | the part it passes through |
 
+- Button heads (ISO 7380) have reduced loadability: not for high preload; use a socket head.
 - Write the result as a short table per fastener: needed, available, margin.
 - When it fails, propose in this order: a smaller thread with a longer engagement, a
   heat-set insert or captive nut, a through-bolt with nut, a different joint (clip, bayonet),
@@ -30,7 +32,8 @@ Check against the room that remains once the contents are inside, not the empty 
   what load it carries, whether it is opened again.
 - A lip or rebate locates a lid; it does not hold a lever, an arm or a strap.
 - A snap fit: design the beam's strain below the material's limit, give it a lead-in, and
-  decide if it is releasable. A printed snap beam lies flat on the plate, so it bends along its layers.
+  decide if it is releasable. A printed snap beam lies with its length on the plate, so its
+  bending stress stays in the layer plane.
 
 ## Adjustable joints that clamp
 
@@ -78,5 +81,18 @@ A joint the user sets and locks is two surfaces held by a screw.
 - Name the load each joint sees (weight, lever arm, user's hand, cable pull) and its direction.
 - A long arm on a small joint multiplies the moment: compute it, compare with what the joint
   type can hold (screw count and spacing, boss size).
-- In a printed part, tension and bending run along the layers, never pulling them apart: layer
-  bonds are the weak plane.
+- In a printed part, keep tension and bending stress in the layer plane, never across it: layer
+  bonds are the weak plane (see `process-rules.md`).
+
+## Sources
+
+- EJOT, DELTA PT screw flyer (hole 0.8 × d, boss design):
+  https://www.ejot.de/medias/sys_master/Industry_Flyer/Industry_Flyer/h11/hc7/9331662782494/EJOT-DELTA-PT-Flyer-08.23-en.pdf
+- Heat-set insert hole table based on a common insert maker's dimensions:
+  https://qidi3d.com/blogs/guides/heat-set-inserts-3d-prints
+- Insert hole depth and wall: https://make.epfl.ch/wiki/public/spot_-_3d_printing/how_to_use_threaded_inserts,
+  https://www.spirol.com/assets/files/inserts-for-3d-printed-assemblies-us.pdf
+- ISO 273 clearance holes (chart):
+  https://www.albanycountyfasteners.com/media/6b/b8/g0/1764944339/clearance-hole-chart.pdf
+- ISO 4762 sample: https://cdn.standards.iteh.ai/samples/34460/06335046afaf46fb8e84d91a3eda001d/ISO-4762-2004.pdf
+- ISO 7380-1 dimensions: https://fasten.it/norms/norm/din_en_iso_7380-1

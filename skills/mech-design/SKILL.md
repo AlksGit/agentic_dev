@@ -17,8 +17,9 @@ in its own skill (`cad-solidworks` for SOLIDWORKS).
 - An adjustment that must be reproducible is indexed: detents, graduations or marks.
 - State the use: who assembles it, in how long, with which tools, whether it holds hands-free.
 - Ask how each part will be made before sizing anything that fits: the process, and for a 3D
-  printer which one (model, nozzle, material, layer height). Hole and pin tolerances, minimum
-  walls and overhangs depend on that machine, not on the drawing.
+  printer which one (model, nozzle, material, layer height, slicer profile). Hole and pin
+  clearances, minimum walls and overhangs depend on that machine, not on the drawing; until
+  the answer comes, size nothing that fits and say why.
 - Two questions decide if a design is real: can it be put together, can it be made. They are
   separate; an assembly check answers only part of the first.
 
@@ -73,6 +74,9 @@ in its own skill (`cad-solidworks` for SOLIDWORKS).
   from a table; a table value is a starting point marked as such.
 - Hold each functional clearance in one named parameter, so a measured value replaces the guess
   without touching geometry.
+- Get the value from a coupon or the printer maker's calibration print, made in the part's
+  orientation with the slicer compensation it will use; record those settings with it.
+- Write whether a clearance is per side or on the diameter: the two are routinely confused.
 - Mating parts made by different processes get the clearance of the worse one.
 - Check clearances at the extremes of every adjustment, not at the default position.
 
@@ -98,7 +102,8 @@ in its own skill (`cad-solidworks` for SOLIDWORKS).
 ## Demander
 
 - How each part will be produced; for 3D printing, which printer, nozzle, material and layer
-  height. Asked before any hole, pin or snap is sized.
+  height, and the slicer's hole and elephant-foot compensation. Asked before any hole, pin or
+  snap is sized.
 - The clearances already measured on that machine, if any.
 - The fastener range and the tools the assembler will have.
 - Whether the assembly must be opened again, and by whom.
@@ -111,6 +116,8 @@ in its own skill (`cad-solidworks` for SOLIDWORKS).
 - A joint with no stated assembly direction, or checked for interference only at rest.
 - A functional clearance hard-coded in several places, or not traced to a coupon or marked as a
   guess.
+- A fit sized before the process and the machine are known.
+- A printed part loaded so that it pulls or peels its layers apart.
 - A part with no assigned process and machine, or one that breaks a written rule of its process.
 - A closed cavity that needs internal support, or a hollow resin part without drain holes.
 - A slide designed on a path not measured straight over its travel.

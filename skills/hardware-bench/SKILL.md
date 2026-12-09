@@ -24,6 +24,12 @@ what is true on any bench. Every rule here comes from a write that went wrong or
 - Ask the device what it supports (a `HELP` or version command) instead of assuming: its
   firmware changes on its own schedule.
 - A port held by another program refuses to open: find who holds it, never force it.
+- Pass the serial to the tool's own selector, and check the tool echoes the probe it opened:
+  some modes (shared, index) ignore or override it.
+- Some probes reset their USB serial after a firmware update or on old firmware: re-read the
+  inventory after any probe update.
+- Read `references/probes.md` when scripting a probe or serial adapter: selectors, batch
+  mode, exit codes, reading without halting, RTT.
 
 ## Prove the link, then write
 
@@ -31,6 +37,12 @@ what is true on any bench. Every rule here comes from a write that went wrong or
   stop. A bad ground flips bits and gives nearly right values.
 - After any rewiring, check the ground first. Wire the target's supply to the probe's
   reference input.
+- Several USB-powered pieces on one target make ground loops: power the target from one
+  place, and break a noisy loop with a USB isolator rather than by lifting a ground.
+- Power boards from a self-powered hub or a bench supply: a bus-powered hub gives each port
+  100 mA, and a brown-out looks like a firmware bug.
+- Handle boards grounded (wrist strap through its 1 MOhm resistor, grounded mat, one common
+  point); an ESD hit can leave a part half-working for weeks.
 - Back up before writing: read twice, both identical, a timestamped file never overwritten,
   with a note of what and where it came from.
 - Read back every write and compare byte for byte; without it a failed write passes.
@@ -50,6 +62,11 @@ what is true on any bench. Every rule here comes from a write that went wrong or
   move on every rebuild.
 - Never halt a core that holds a radio link or a real-time loop to read it: read without
   halting, or not at all.
+- A default connect often resets and halts the target. Use the tool's non-intrusive mode
+  (attach without reset, background memory access) and prove it: a counter keeps counting
+  across the read.
+- Prefer RTT or a log channel to repeated memory polling for live values; one host reader
+  per RTT channel.
 - Read counters before a disturbance and well after it, never just after: a reset reads zero
   and looks like success.
 - Put counters on both sides of every hop (taken, handed over, refused): they say which hop
@@ -100,3 +117,5 @@ ground, then the supply voltage, then the probe. A board with no supply looks lo
 - A watcher that repairs, or a watchdog that restarts without a cap and a log.
 - A test in the check command that touches real hardware.
 - Reading by symbol without checking the running image.
+- A read on a live target with a tool mode that resets or halts it.
+- A "recover" or "unsecure" step run without a backup: it erases the whole flash.

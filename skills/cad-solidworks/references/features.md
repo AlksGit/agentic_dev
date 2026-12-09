@@ -39,9 +39,9 @@ Use it for sketches (`begin_sketch` / `end_sketch`) and for every feature you la
   direction: a point on a near rim can select the far face, and after a shell the centre of an
   opening is empty and the pick lands on whatever is behind it.
 - Pick a face by an interior point only where a face certainly exists.
-- Select edges by walking the body (`GetBodies2` → `GetEdges` / `GetFaces`) and filtering on
-  geometry (length, direction, position). Picking an edge at a corner lands on a neighbour and
-  returns fewer entities: a fillet on three corners of four.
+- Select edges by walking the body (`PartDoc.GetBodies2` → `GetEdges` / `GetFaces`) and
+  filtering on geometry (length, direction, position). Picking an edge at a corner lands on a
+  neighbour and returns fewer entities: a fillet on three corners of four.
 - `SelectByID2` with the right mark; clear the selection before every operation that consumes
   it, or the previous selection leaks in.
 
@@ -103,9 +103,12 @@ Use it for sketches (`begin_sketch` / `end_sketch`) and for every feature you la
 
 ```python
 def volume(model):
-    mp = model.Extension.CreateMassProperty()
+    mp = model.Extension.CreateMassProperty()   # CreateMassProperty2 from 2020
     return mp.Volume                      # m^3
 ```
+
+- `CreateMassProperty2` (2020 and later) returns `IMassProperty2` and honours the bodies or
+  components preselected; keep one of the two in the whole project.
 
 - State the expected delta before the feature, measure after, compare with a stated
   tolerance. A pocket that should remove a few mm³ and removes hundreds cut through a wall.
@@ -118,17 +121,28 @@ def volume(model):
   or a face position, and count bodies:
 
 ```python
-bodies = model.GetBodies2(swc.constants.swSolidBody, True)
+part = sw.IPartDoc(model._oleobj_)        # GetBodies2 belongs to PartDoc, not ModelDoc2
+bodies = part.GetBodies2(swc.constants.swSolidBody, True)   # True: visible bodies only
 if len(bodies or ()) != 1:
     raise RuntimeError(f"expected one solid body, got {len(bodies or ())}")
 ```
 
-- Rebuild (`ForceRebuild3`) and read each feature's error code; a feature in error still
-  shows in the tree.
+- `GetBodies2` may return bodies in a different order each call: identify a body by its
+  geometry, never by its index.
+
+- Rebuild (`ForceRebuild3`) and read each feature's `GetErrorCode2` (`swFeatureError_e`, plus
+  a warning flag); a feature in error still shows in the tree, and the rebuild call's `True`
+  does not prove a clean tree.
 
 ## Proving the part is editable
 
-- In the script: set a meaningful dimension (`Parameter("D1@<sketch>").SystemValue`),
-  `EditRebuild3`, check the geometry followed (box or volume), restore, rebuild, then save.
+- In the script: set a meaningful dimension (`Parameter("D1@<sketch>")`, then
+  `SetSystemValue3(value_m, swSetValue_InThisConfiguration, None)`; `SystemValue` is
+  obsolete), `EditRebuild3`, check the geometry followed (box or volume), restore, rebuild,
+  then save.
 - Pick the dimension that separates two real variants, so the test is also a demonstration.
 - Address dimensions through names read back from the tree, not hard-coded `Sketch1`.
+
+Sources: help.solidworks.com SOLIDWORKS API Help (IPartDoc GetBodies2; IModelDocExtension
+CreateMassProperty, CreateMassProperty2; IModelDoc2 ForceRebuild3; IFeature GetErrorCode2;
+IDimension SetSystemValue3; IFeatureManager FeatureExtrusion3, FeatureCut4, FeatureRevolve2).

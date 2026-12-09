@@ -1,6 +1,6 @@
 ---
 name: pcb-kicad
-description: Domain knowledge for printed circuit board design with KiCad driven by scripts (kicad-cli, KiCad's bundled Python and the pcbnew API, an autorouter for slow signals), from specification and part choice to schematic, board setup, placement, routing and fabrication outputs. Loaded by the dev, PM and reviewer roles when the project lists it in domain_skills; use it when framing, designing or reviewing a KiCad board or the scripts that generate it.
+description: Domain knowledge for printed circuit board design with KiCad driven by scripts (kicad-cli and jobsets, KiCad's bundled Python with the pcbnew SWIG API or the IPC API via kicad-python, an autorouter for slow signals), from specification and part choice to schematic, board setup, placement, routing and fabrication outputs. Loaded by the dev, PM and reviewer roles when the project lists it in domain_skills; use it when framing, designing or reviewing a KiCad board or the scripts that generate it.
 ---
 
 # PCB design with KiCad (scripted)
@@ -15,8 +15,11 @@ in the host `CLAUDE.md` and the project's notes; this skill holds what is true f
 - Write a design file only while KiCad is closed: the GUI overwrites the file on save. If unsure, ask.
 - Locate `kicad-cli` and KiCad's Python through one helper (env var, then `PATH`, then the default
   install); never hardcode the path in each script.
-- `pcbnew` exists only in KiCad's bundled Python, not the system one. A script needing both
-  `pcbnew` and other libraries runs in two steps: KiCad's Python dumps JSON, the system Python uses it.
+- Record the KiCad version first: the scripting API depends on it. SWIG `pcbnew` (bundled Python
+  only) is deprecated and removed in KiCad 11; keep its calls in one module so the move stays local.
+- Mixing `pcbnew` with other libraries takes two steps: KiCad's Python dumps JSON, the system one uses it.
+- Fab outputs and checks come from `kicad-cli` (or a committed `.kicad_jobset`), never GUI clicks.
+- Commit sources, libraries, rules and jobsets; ignore local state (`toolchain.md`, Version control).
 - Never invent a `kicad-cli` option: run `kicad-cli <cmd> --help` on this machine.
 - Long jobs (autorouter, big renders) run in the background; wait for the notification.
 - Write Python scripts to a file, then run them; inline heredocs break on some content.
@@ -35,7 +38,10 @@ in the host `CLAUDE.md` and the project's notes; this skill holds what is true f
 - Prefer the assembler's standard parts; each non-standard part adds a fee per order.
 - Check stock per package: a part can be out in one package and available in another.
 - Project symbols are copies of official ones with an identical, datasheet-checked pinout.
-- Part fields (footprint, part number, datasheet, supplier code) come from one BOM source.
+- Footprints from KiCad's official libraries, else generated from the datasheet land pattern.
+- Every footprint has a STEP model: a missing one leaves a hole in the mechanical export.
+- Part fields (footprint, part number, datasheet, supplier code) come from one BOM source; the
+  supplier-code field name is a project parameter, the one the assembler's BOM format expects.
 
 ## Electrical review checklist (tool-independent)
 
@@ -69,9 +75,13 @@ in the host `CLAUDE.md` and the project's notes; this skill holds what is true f
 - Board minimums at or above the fab house's published capabilities (track, clearance, annular
   ring, hole-to-hole, silkscreen text height and width), never below.
 - Clearance compatible with the finest pitch on the board, including in power classes.
-- Impedance computed on the fab's actual stack-up; track widths from IPC-2221 for the stated
-  temperature rise, inner layers separately (thinner copper needs far wider tracks).
-- Net classes list power nets explicitly: a wildcard pattern silently catches logic nets.
+- Impedance computed on the fab's actual stack-up and confirmed by the fab, never a generic one.
+- Track widths for current from IPC-2152 (it replaces the IPC-2221 charts) for the stated
+  temperature rise, each layer with its own copper weight; note planes and board thickness used.
+- Net classes list power nets explicitly: a pattern is tried as wildcard and as regex, and a net
+  can match several classes, merged by their order; check the effective class per net.
+- Fab limits net classes cannot express go in committed `.kicad_dru` custom rules, checked by DRC.
+- Read `references/board-rules.md` for rules files, current, impedance, BOM, STEP and panels.
 - Board size, origin, holes and keepouts live in one module that every script imports.
 - A rule change is a decision: written in the notes with its calculation, raised at the checkpoint.
 
@@ -93,7 +103,7 @@ in the host `CLAUDE.md` and the project's notes; this skill holds what is true f
 
 The agent verifies itself, with numbers in the report:
 - ERC 0 errors after each schematic change; DRC with schematic parity after each board change,
-  zones filled first: 0 errors, 0 unconnected, before saying "routed".
+  zones filled first (`--schematic-parity --refill-zones`): 0 errors, 0 unconnected, before "routed".
 - Exported netlist against the design description; BOM quantity against the schematic.
 - Decoupling distance per capacitor; the DRC summarised by type and by net, not a bare count.
 - Renders (schematic pages, layers, 3D) exported and looked at before reporting.

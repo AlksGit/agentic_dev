@@ -5,13 +5,16 @@ The verdict is worth something only if every component is held where you think i
 
 ## Inserting a component
 
+- The file must already be loaded: open it (silently) before inserting it.
 - `AddComponent5` puts the component's bounding-box centre at the given point, not its origin.
   Asking for the origin shifts every part by half its own size: a lid ends up mid-cavity,
   biting into the wall. Read the part's box first, add its centre to the target position.
+- The help calls that placement approximate: set `Component2.Transform2` afterwards, or insert
+  with an explicit transform (`AddComponents3`), when the position matters before mating.
 - The first component is fixed, the others float. Fix nothing else implicitly; mate it.
-- After insertion, read the position back: `Component2.Transform2.ArrayData` (rotation 0–8,
-  translation 9–11, in metres) and the component's box. "No interference" is also what a part
-  that flew elsewhere reports.
+- After insertion, read the position back: `Component2.Transform2.ArrayData` (16 values:
+  rotation 0–8, translation 9–11 in metres, scale 12, 13–15 unused) and the
+  component's box. "No interference" is also what a part that flew elsewhere reports.
 
 ## Mating by planes
 
@@ -21,7 +24,9 @@ these distances.
 
 1. Clear the selection.
 2. Select the assembly plane, then the component plane with append, both with the same mark.
-   The mate call takes no entities: it consumes the selection.
+   `AddMate5` takes no entities: it consumes the selection. It is obsolete since 2018:
+   `CreateMate` takes a mate data object (`CreateMateData`, cast to the mate type) holding the
+   entities. Use `CreateMate` where the installed version has it.
 3. Address the component plane by its compound name, `<plane>@<instance-n>@<assembly>`; only
    `<plane>` is localised.
 4. Map axes deliberately and write the mapping in the code: front plane holds depth, top plane
@@ -30,8 +35,8 @@ these distances.
 5. Coincident where the offset is zero, distance where it is not. A distance is an absolute
    value; its sign is the flip flag. Backwards, the part sits on the far side of the plane,
    outside everything, and interferes with nothing.
-6. The mate's error status is an output parameter: under early binding it comes back in the
-   result, do not pass it.
+6. With `AddMate5`, the error status is an output parameter: under early binding it comes back
+   in the result, do not pass it.
 7. Check the mate was created and the component is fully defined (no `(-)` prefix, no
    remaining degrees of freedom).
 8. Read positions back in assembly coordinates, save, reopen, and run the checks again. A mated
@@ -42,11 +47,14 @@ do not express the intent; select faces by walking topology, not by picking a po
 
 ## Interference detection
 
-- Use the assembly's `InterferenceDetectionManager`; set its options explicitly.
+- Use the assembly's `InterferenceDetectionManager` property (interface
+  `IInterferenceDetectionMgr`); set its options explicitly, read `GetInterferences`, then call
+  `Done` to end the session.
 - Multibody parts report one entry per body pair: a populated circuit board yields hundreds.
-  Turn off interferences within a multibody part first to make the result readable.
-- Separate contact (coincident faces, no shared volume) from real overlap: set whether
-  coincidence counts as interference, and say which setting the figure uses.
+  Turn off `IncludeMultibodyPartInterferences` first to make the result readable.
+- Separate contact (coincident faces, no shared volume) from real overlap: set
+  `TreatCoincidenceAsInterference`, and say which setting the figure uses.
+- It checks the whole assembly, not a chosen pair: filter the entries by component.
 - An interference volume says how much, never where. For each entry, print the components,
   the volume and the box of the interference body. The box turns a number into a diagnosis;
   the obvious culprit is often wrong.
@@ -69,3 +77,7 @@ do not express the intent; select faces by walking topology, not by picking a po
   reference-update API) and check every component resolves to the intended file.
 - Large inputs (a received board model, a scanned part) make the assembly heavy; reference
   them, never copy them into every generation.
+
+Sources: help.solidworks.com SOLIDWORKS API Help (IAssemblyDoc AddComponent5, AddMate5,
+CreateMate, InterferenceDetectionManager; IMathTransform ArrayData); SOLIDWORKS user forum
+(IInterferenceDetectionMgr options and scope).

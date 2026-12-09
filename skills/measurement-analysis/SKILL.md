@@ -24,14 +24,33 @@ A number in a report is a claim. This skill holds how to make it trustworthy, fo
   from nominal). A flag may force the analysis, and then labels the output "unreliable".
 - Bound queries by default (the last hour); an unbounded one pulls millions of rows.
 - Order records by arrival, not by device clocks, which drift; clamp impossible dates.
+- Two devices on separate clocks drift apart (10 ppm is almost a second a day): measure each
+  rate against one reference over the whole run before aligning them.
+- Anything above half the sample rate folds back as a false tone. Filter before sampling or
+  downsampling; never decimate by dropping samples.
+- Resample with a filtering resampler (polyphase), not by interpolating to a new grid, and
+  state the ratio used.
 
 ## The analysis
 
 - Spectra: average (Welch), state window and resolution; integrate a peak over a band rather
   than reading one bin, which drifts.
+- Use density scaling (unit^2/Hz) for noise, power over a band for tones; never read a noise
+  floor off a spectrum-scaled plot, its level moves with the segment length.
+- Remove the mean (and a drift) before the FFT, or leakage from DC buries the low bins.
+- Read `references/spectra.md` when choosing Welch parameters, a window, a resampler, or
+  converting between density, spectrum and band power.
 - Only compute a ratio where both signals are above their noise floor: noise over noise draws a
   convincing line at 1.
 - Report the spread within a run and across runs, not only a mean.
+- n is the number of independent runs, not samples or bins inside one run: samples of one
+  run are correlated and shrink the error bar falsely.
+- Compare A and B with a confidence interval on the difference, from interleaved repeats
+  (ABAB, not AABB), so drift does not pass for an effect.
+- Report a measured value with its uncertainty (value, standard uncertainty or expanded
+  uncertainty with k), the significant sources listed.
+- Read `references/statistics.md` when planning repeats, comparing A and B, or writing an
+  uncertainty.
 - A checker is written from the format's specification, independent of the code it checks:
   reusing the decoder only shows it agrees with itself.
 - A self-test feeds signals of known content through the real code path; keep the old faulty
@@ -41,6 +60,10 @@ A number in a report is a claim. This skill holds how to make it trustworthy, fo
 
 - Every figure carries what is needed to judge it (rate, window, floors, run length, verdict):
   images travel without their console.
+- Axes have quantity and unit; a spectrum states its scaling and resolution bandwidth; an
+  error bar says what it is (SD, SE, CI) and n.
+- Same axes and scales across the figures you compare; log axes for spectra and anything
+  spanning decades.
 - A result goes in the criterion it proves, with the number, the threshold, the date and the
   commit. An ambiguous criterion: write how it was interpreted.
 - A test that only proves the test machinery is named as such, so it is not read as coverage.
@@ -61,3 +84,5 @@ A number in a report is a claim. This skill holds how to make it trustworthy, fo
 - A checker that reuses the code under check.
 - A figure without its parameters; a measured claim without number, threshold and commit.
 - A comparison without a control or a reference run.
+- A downsample without an anti-alias filter; clocks of two devices assumed equal.
+- Error bars without their kind and n, or n counted in samples of one run.
