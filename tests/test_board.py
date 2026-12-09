@@ -97,9 +97,11 @@ class Board(RunnerTest):
         self.cli("publish")
         lines = self.published("events.jsonl")
         state = self.published("state.json")
-        parent = os.path.basename(os.path.dirname(self.root))  # the project's name may show, not its path
+        parent = os.path.dirname(self.root)  # the project's name may show, never where it lives
+        spellings = {parent, parent.replace("\\", "/"), json.dumps(parent)[1:-1], re.sub(r"[^A-Za-z0-9]", "-", parent)}
         for text in (lines, state):
-            self.assertNotIn(parent, text)
+            for spelling in spellings:
+                self.assertNotIn(spelling, text)
         details = [json.loads(l).get("detail") or json.loads(l).get("text") for l in lines.splitlines()]
         self.assertIn(f'cd "<wt>{os.sep}TASK-001" && ls ./src', details)
         self.assertIn("read .", details)
