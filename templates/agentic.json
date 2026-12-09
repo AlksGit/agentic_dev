@@ -8,6 +8,8 @@
   "preview_command": "",
   "preview_open": "",
   "generated_paths": [],
+  "domain_skills": [],
+  "exclusive_checks": true,
   "autonomy_level": 1,
   "runner_budget": { "max_turns": 40, "max_usd": 3, "task_max_usd": 15 },
   "runner_parallel": 1,

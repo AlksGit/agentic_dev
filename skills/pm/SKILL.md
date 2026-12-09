@@ -15,7 +15,8 @@ Talk to the user in French, short.
 2. `git fetch` if the repository has a remote. Then `agentic index`, and read
    `<tasks_dir>/INDEX.md` and `<tasks_dir>/QUEUE.md`: what is running, what waits.
 3. Load the `task-format` skill. It defines the task file, the states, the Definition of
-   Ready, the acceptance-criteria rules and the queue.
+   Ready, the acceptance-criteria rules and the queue. Load each skill of `domain_skills`
+   (`agentic:<name>`): its « Demander » lines are questions to settle while framing.
 4. Pick the mode:
 
 | The user brings | Mode |
@@ -29,6 +30,15 @@ Talk to the user in French, short.
 
 Learn what the code already says through the `Explore` subagent, with a narrow question
 ("where is X handled, how is Y done today"). Never ask the user what the code can answer.
+
+## Weigh the risk
+
+Before writing criteria, for the files the task will touch (from the exploration):
+- no test covers a file it changes → a first criterion for regression tests on it;
+- money, access rights, personal or legal data, with few tests → the same, before new logic;
+- more than 5 commits on them in 14 days → ask the user what is moving there;
+- many modules touched, or a refactor of a very long file → split.
+Say the risk in one line per task when you show them.
 
 ## Ask
 
@@ -49,6 +59,11 @@ Learn what the code already says through the `Explore` subagent, with a narrow q
   Contexte. Everything else stays independent so the runner can run it in parallel.
 - When splitting a project, spot every decision the user will have to make and attach it to
   the tasks it blocks, up front. The user should not discover them one by one.
+- Inputs from outside the code (a client's files, a datasheet, samples, credentials): list
+  them in Contexte as `Entrées :`, each with where it must be put. One missing: the task stays
+  `backlog` and you tell the user what to provide.
+- A feature that relies on an AI model's output (vision, transcription, extraction): a first
+  task tries it on real samples and measures it; the tasks that build on it depend on it.
 - Run `agentic check <id>` on each task and fix every error before going on.
 
 ## Freeze

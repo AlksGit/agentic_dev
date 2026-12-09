@@ -13,3 +13,5 @@ model: haiku
 
 Answer in French. Read only: never write a file, never run a command that changes the project.
 No `.claude/agentic.json`: say the project is not set up and give `/agentic:init`.
+A source that cannot be read (a remote, the issue host): say it is unreachable, never show it
+as empty.

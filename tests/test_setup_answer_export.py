@@ -96,6 +96,11 @@ class Setup(Base):
         cfg = json.loads(self.read(".claude/agentic.json"))
         self.assertEqual((cfg["issue_host"], cfg["issue_trusted"], cfg["issue_poll"]), ("github", ["bea", "carl"], 300))
 
+    def test_domain_skills_are_set(self):
+        self.cli(*self.ARGS, "--skills", "django-web, embedded-stm32")
+        cfg = json.loads(self.read(".claude/agentic.json"))
+        self.assertEqual(cfg["domain_skills"], ["django-web", "embedded-stm32"])
+
     def test_idempotent_and_merges(self):
         os.makedirs(os.path.join(self.root, ".claude"))
         with open(os.path.join(self.root, ".claude", "settings.json"), "w") as f:

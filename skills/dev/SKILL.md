@@ -12,7 +12,8 @@ Talk to the user in French, short; code, comments, identifiers and commits in En
 ## Start
 
 1. Read `.claude/agentic.json`. Missing: `/agentic:init`, stop.
-2. `git fetch` if there is a remote. Load the `task-format` skill. Read the task file.
+2. `git fetch` if there is a remote. Load the `task-format` skill, and each skill of
+   `domain_skills` (`agentic:<name>`): its rules bind your code. Read the task file.
 3. Already `in-progress` with a `branch`: `git checkout <branch>` and resume.
    Otherwise run `agentic start <id>` (add `--fix` for a bug). It refuses a task that is not
    ready, waits for a queue answer, or depends on unfinished work; relay its reason to the
@@ -35,6 +36,14 @@ Talk to the user in French, short; code, comments, identifiers and commits in En
 - A hook or a rule blocks you: say which and why; never work around it.
 - Two failures for the same reason: change the method, do not retune the same approach.
 - Generated files change only through their script.
+- A bug fixed, in a fix task or on the way, comes with the test that would have caught it,
+  even a slower kind (end-to-end) when only that one can.
+- A change to what a user sees or does updates its user help or docs in the same commit.
+- Tests that need real hardware, a network service or a paid API stay out of the check
+  command: a named target, run when the task asks for it.
+- Remote names come from `git remote` or `.claude/agentic.json`; never assume `origin`.
+- An analysis, a measurement or a debrief goes in a file (Livré, or the doc the task names) the
+  day it is made: a conversation does not keep it.
 
 ## Verify
 
@@ -103,3 +112,4 @@ see the change (silent; nothing in a project without `state_remote`).
 
 Three lines at most: what was delivered or where it stopped, what waits for the user, then
 `Suivant : /agentic:retro <id>`, or `/agentic:dev <next ready id>`, or `/agentic:decide`.
+What you did not check, and any bad news, go in that same message, never in a later one.

@@ -60,6 +60,7 @@ it.
 - At least one AC; every AC follows the rules below.
 - Hors périmètre is written.
 - Every id in `depends_on` exists; every id in `blocked_on` exists in the queue.
+- Every input listed under `Entrées :` in Contexte is where it says.
 - `agentic check <id>` reports no error.
 
 ## Acceptance criteria

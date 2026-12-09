@@ -24,6 +24,11 @@ Talk to the user in French, short. Write files only through `agentic setup`.
 
 ## 2. Ask, in one round (AskUserQuestion)
 
+- Domain skills: the plugin's skills whose description starts with « Domain knowledge » (list
+  `${CLAUDE_PLUGIN_ROOT}/skills/`). Propose those whose stack you found (multiSelect,
+  recommended ones marked). The roles load them: the dev follows them, the reviewer refuses
+  what they forbid. A stack with no skill: say so; its rules go in the host `CLAUDE.md`.
+
 - Integration branch: an existing `dev` or `develop` if there is one, else `main`
   (recommended for a solo project); offer to create `dev`.
 - Check command: the one you found first, marked recommended. It must run without a human
@@ -51,7 +56,7 @@ through it, on one page. No such output yet: leave both empty; the PM sets them 
 2. Integration branch missing: create it from the current branch.
 3. Run, on the integration branch:
    `agentic setup --integration <b> --check "<cmd>" --install "<cmd>" --ci <github|gitlab|none> --level <n>`
-   plus `--preview "<cmd>" --preview-open <file>` and `--shared-remote <name>`, `--state-remote <name>`, `--issues github --issue-trusted <logins>` when answered. Several views (a normal and
+   plus `--preview "<cmd>" --preview-open <file>` and `--shared-remote <name>`, `--state-remote <name>`, `--issues github --issue-trusted <logins>`, `--skills <names>` when answered. Several views (a normal and
    a large data set): afterwards, make `preview_open` a list in `.claude/agentic.json`.
    Show its output. It never overwrites; a line saying a file exists is for the user to see.
 4. `agentic index`.

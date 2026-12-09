@@ -281,6 +281,90 @@ def cmd_state(root, cfg, tasks, queue, args):
     return 0
 
 
+def pid_alive(pid):
+    if pid <= 0:
+        return False
+    if os.name == "nt":  # os.kill(pid, 0) would terminate the process on Windows
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32")
+        k32.OpenProcess.restype = ctypes.c_void_p
+        handle = k32.OpenProcess(0x00100000 | 0x1000, False, pid)  # SYNCHRONIZE | QUERY_LIMITED
+        if not handle:
+            return False
+        running = k32.WaitForSingleObject(ctypes.c_void_p(handle), 0) == 0x102  # WAIT_TIMEOUT
+        k32.CloseHandle(ctypes.c_void_p(handle))
+        return running
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+class _nothing:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class CheckLock:
+    """One verification at a time per project, across its worktrees: test suites often share
+    a resource (a test database, a port, a device), and two runs at once fail for nothing.
+    A lock left by a dead process, or older than twice the command timeout, is taken over."""
+
+    def __init__(self, root, wait=2.0, say=print):
+        code, common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        self.path = os.path.join(common, "agentic", "verify.lock") if code == 0 else ""
+        self.wait, self.say = wait, say
+
+    def holder(self):
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                pid, since = f.read().split()
+            return int(pid), float(since)
+        except (OSError, ValueError):
+            return 0, 0.0
+
+    def __enter__(self):
+        if not self.path:
+            return self
+        import time
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        told = False
+        while True:
+            try:
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(fd, f"{os.getpid()} {time.time()}".encode())
+                os.close(fd)
+                return self
+            except FileExistsError:
+                pid, since = self.holder()
+                if not pid and time.time() - os.path.getmtime(self.path) < 5:
+                    time.sleep(0.1)  # being written by its owner
+                    continue
+                if not pid_alive(pid) or time.time() - since > 2 * CMD_TIMEOUT:
+                    try:
+                        os.remove(self.path)
+                    except OSError:
+                        pass
+                    continue
+                if not told:
+                    self.say(f"waiting: another verification of this project runs (pid {pid})")
+                    told = True
+                time.sleep(self.wait)
+
+    def __exit__(self, *exc):
+        if self.path and self.holder()[0] == os.getpid():
+            try:
+                os.remove(self.path)
+            except OSError:
+                pass
+
+
 def cmd_verify(root, cfg, tasks, queue, args):
     task_id = args[0] if args else task_id_of_branch(current_branch(root))
     if not task_id:
@@ -294,15 +378,16 @@ def cmd_verify(root, cfg, tasks, queue, args):
         if ac["method"] in ("auto", "mesure"):
             steps.append((ac["id"], ac, command_of(ac)))
     results, ok = [], True
-    for label, ac, cmd in steps:
-        if not cmd:
-            results.append((label, ac, cmd, None, ["no command in backticks"]))
-            ok = ok and not (ac and ac["method"] == "auto")
-            continue
-        code, lines = run_shell(cmd, root)
-        results.append((label, ac, cmd, code, lines))
-        if code != 0 and (ac is None or ac["method"] == "auto"):
-            ok = False
+    with (CheckLock(root) if cfg.get("exclusive_checks", True) else _nothing()):
+        for label, ac, cmd in steps:
+            if not cmd:
+                results.append((label, ac, cmd, None, ["no command in backticks"]))
+                ok = ok and not (ac and ac["method"] == "auto")
+                continue
+            code, lines = run_shell(cmd, root)
+            results.append((label, ac, cmd, code, lines))
+            if code != 0 and (ac is None or ac["method"] == "auto"):
+                ok = False
     text = read(task.path)
     _, sha = git(root, "rev-parse", "--short", "HEAD")
     block = [f"### Vérification · agentic verify · {now()} · {sha or 'sans commit'}"]
