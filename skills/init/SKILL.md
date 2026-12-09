@@ -13,8 +13,7 @@ Talk to the user in French, short. Write files only through `agentic setup`.
 1. `.claude/agentic.json` exists: the project is already set up. Run `agentic setup --dry-run
    --integration x --check x` to show what is missing, and stop unless something is.
 2. An older agent system (`.claude/commands/agents/`, a backlog file, a reviewer-feedback
-   file): say that `/agentic:migrate` will replace it, that it is not built yet, and ask
-   whether to install alongside for now.
+   file): stop and give `/agentic:migrate`, which installs while keeping its rules and tasks.
 3. Collect facts, without asking: `git status`, branches, `git remote -v` (GitHub or GitLab),
    whether there are commits. If there is code, send the `Explore` subagent to find the
    language, the test framework and the command that runs the tests.
