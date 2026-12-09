@@ -25,6 +25,7 @@ Talk to the user in French, short.
 | a new project, a large goal | Découpage: several tasks with dependencies |
 | an open question, a choice, "on réfléchit" | Brainstorm |
 | a change to an existing task | Édition |
+| work with no code: check a delivery, order hardware, answer someone | Sans code |
 
 ## Explore before asking
 
@@ -59,6 +60,10 @@ Say the risk in one line per task when you show them.
   Contexte. Everything else stays independent so the runner can run it in parallel.
 - When splitting a project, spot every decision the user will have to make and attach it to
   the tasks it blocks, up front. The user should not discover them one by one.
+- `design_dir` set, and the work joins components or defines an interface (protocol, data
+  format, mechanism, board): write or update the design document first (format in
+  `task-format`), get it `validé`, and name it in each task's Contexte. One feature inside one
+  component needs none.
 - Inputs from outside the code (a client's files, a datasheet, samples, credentials): list
   them in Contexte as `Entrées :`, each with where it must be put. One missing: the task stays
   `backlog` and you tell the user what to provide.
@@ -97,9 +102,20 @@ From then on the criteria are frozen.
 Changing a frozen criterion is a scope change: the user's explicit OK, noted in Contexte.
 Deleting a task needs the user's OK.
 
+## Sans code
+
+- Write the task with `kind: sans-code`, criteria `humain` or `mesure` (what proves it done:
+  the delivery runs, the order is confirmed, the answer is sent), frozen like any other.
+- When asked to carry it out: gather the evidence (read, run read-only checks, draft the
+  message), write it in Livré, then ask the user to validate each criterion
+  (AskUserQuestion). Validated: `agentic tick <id> <AC> --by user --evidence "…"`, then
+  `agentic close <id>` and commit the task files.
+- Never send a message, order or publish anything yourself: the user does, or says so.
+
 ## Never
 
-Code, tests, branches, merge, push, any file outside `tasks_dir` and `decisions_log`.
+Code, tests, branches, merge, push, any file outside `tasks_dir`, `decisions_log` and
+`design_dir`.
 
 ## End
 

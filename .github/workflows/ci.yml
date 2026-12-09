@@ -12,3 +12,20 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m unittest discover -s tests -v
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Prompts are well formed
+        run: python tools/check_skills.py
+      - name: Claude Code accepts the plugin and the marketplace
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude plugin validate .
+          claude plugin validate .claude-plugin/marketplace.json

@@ -195,6 +195,10 @@ def cmd_start(root, cfg, tasks, queue, args):
     task = find(tasks, args[0])
     kind = "fix" if "--fix" in args else "feat"
     stack = args[args.index("--from") + 1] if "--from" in args else ""
+    if task.no_code:
+        raise SystemExit(f"agentic: {task.id} is a task without code (kind: sans-code): no branch. "
+                         f"The PM gathers the evidence, the user ticks each criterion, then "
+                         f"agentic close {task.id}.")
     errors = core.check_task(task, {t.id for t in tasks}, queue)
     if task.state != "ready":
         errors.append(f"state is '{task.state}', only a ready task can start")
@@ -524,7 +528,7 @@ def export_state(root, cfg, tasks, queue, base=None):
     for t in tasks:
         waits = core.waits_for(t, tasks, queue)
         out_tasks.append({
-            "id": t.id, "title": t.title, "state": t.state,
+            "id": t.id, "title": t.title, "state": t.state, "kind": "sans-code" if t.no_code else "code",
             "depends_on": t.depends_on, "blocked_on": t.blocked_on, "waits_for": waits,
             "branch": t.meta.get("branch", ""),
             "owner": t.meta.get("owner", ""),

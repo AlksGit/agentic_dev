@@ -50,6 +50,10 @@ Pourquoi, en trois lignes. Pourquoi chaque dépendance. Décision d'origine s'il
 | blocked | waits for the queue entries listed in `blocked_on` | dev, reviewer, runner |
 | done | merged, closed, moved to `done/` | closing step |
 
+`kind: sans-code` (optional) marks work with no diff: checking someone's delivery, ordering
+hardware, answering someone. No branch, no dev session, no review; criteria are `humain` or
+`mesure`, never `auto`. The PM gathers the evidence, the user ticks, `agentic close` ends it.
+
 `owner`: the git `user.name` of whoever started the task, written by `agentic start`. A task
 owned by someone else is theirs: neither the dev nor the PM changes it, and nobody else starts
 it.
@@ -103,6 +107,31 @@ review accepted; Livré filled (commits, evidence, deviations).
   instead; the runner writes it.
 - An answered entry stays, with `réponse :` filled; the answer is copied into each task it
   unblocks, and into the decisions log when it is a design choice.
+
+## Design document (`design_dir`, optional)
+
+Only for what lives long or joins components: a protocol between firmware and app, a board,
+a mechanism, a data format, an architecture. Not for a feature inside one component.
+
+```markdown
+---
+title: Protocole capteur ↔ application
+status: brouillon | validé | tel que construit
+verified_against: <short commit sha, empty while brouillon>
+verified_on: 2026-03-02
+tasks: [TASK-004, TASK-007]
+---
+## But
+## Conception
+## Écarts connus
+Ce que le code fait autrement que ce document, et pourquoi. Vide si aucun.
+```
+
+- `brouillon` → `validé` with the user's OK; then code follows it, or the document changes
+  first, with the user's OK.
+- A task that builds what a document describes names it in Contexte (`Design : <path>`), and
+  ends with the document updated: `tel que construit`, `verified_against` the merge commit,
+  every divergence under Écarts connus.
 
 ## Decisions log entry (`decisions_log`, newest first)
 

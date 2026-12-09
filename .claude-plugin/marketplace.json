@@ -1,6 +1,9 @@
 {
   "name": "agentic",
-  "owner": { "name": "agentic" },
+  "owner": {
+    "name": "agentic"
+  },
+  "description": "Agent system for Claude Code and its domain skills.",
   "plugins": [
     {
       "name": "agentic",

@@ -283,5 +283,57 @@ class BranchFirstEndToEnd(Repo):
         self.assertEqual(r.returncode, 2, r.stderr)
 
 
+NO_CODE = """---
+id: TASK-001
+title: Vérifier la livraison du fournisseur
+state: ready
+kind: sans-code
+depends_on: []
+blocked_on: []
+branch:
+---
+## Contexte
+Le fournisseur annonce une version corrigée.
+
+## Critères d'acceptation
+- [ ] AC1 — la version reçue démarre · vérif : humain (lancer la version reçue)
+
+## Hors périmètre
+- Corriger quoi que ce soit.
+
+## Livré
+"""
+
+
+class NoCode(Repo):
+    def write_no_code(self, text=NO_CODE):
+        with open(self.task_path(), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_never_starts_a_branch(self):
+        self.write_no_code()
+        code, out = self.run_cli("start", "TASK-001")
+        self.assertEqual(code, 1)
+        self.assertIn("without code", out)
+
+    def test_auto_criterion_is_refused(self):
+        self.write_no_code(NO_CODE.replace("humain (lancer la version reçue)", "auto (`true`)"))
+        task = agentic.parse_task(self.task_path())
+        self.assertTrue(any("no verification run" in e for e in agentic.check_task(task, {"TASK-001"}, {})))
+
+    def test_user_ticks_then_it_closes(self):
+        self.write_no_code()
+        self.assertEqual(self.run_cli("tick", "TASK-001", "AC1", "--by", "user", "--evidence", "démarre, v2.1")[0], 0)
+        code, out = self.run_cli("close", "TASK-001")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(os.path.exists(os.path.join(self.root, "tasks", "done", "TASK-001-export-csv.md")))
+
+    def test_export_says_its_kind(self):
+        self.write_no_code()
+        tasks = agentic.load_tasks(os.path.join(self.root, "tasks"))
+        state = work.export_state(self.root, self.cfg, tasks, {})
+        self.assertEqual(state["tasks"][0]["kind"], "sans-code")
+
+
 if __name__ == "__main__":
     unittest.main()

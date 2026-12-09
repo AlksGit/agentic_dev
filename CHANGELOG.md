@@ -4,6 +4,13 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.4.0
+Huit skills de domaine de plus : `ble-protocol-design`, `inter-mcu-link`, `data-recording`,
+`sensor-driver`, `power-measurement`, `hardware-bring-up`, `kotlin-multiplatform-desktop`,
+`pcb-altium`. Une tâche peut être `kind: sans-code` (le PM la mène, pas de branche ni de
+revue) ; plus d'orchestrator. Documents de design optionnels (`design_dir`), que le relecteur
+confronte au code.
+
 ## 0.3.1
 Les skills de domaine sont vérifiées contre les sources officielles et à jour (Android 16,
 KiCad 10, Django 6, CubeIDE 2, NCS sans Partition Manager, three.js récent) ; le détail est

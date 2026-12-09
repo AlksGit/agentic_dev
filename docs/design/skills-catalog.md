@@ -24,8 +24,16 @@ principales, checklist), et des fichiers de référence chargés à la demande.
 | `mech-design` | conception pour l'assemblage et la fabrication, indépendante de l'outil | dev-meca, partie 12 |
 | `pcb-kicad` | chaîne KiCad scriptée, budget de broches, pièces, revue électrique, schéma lisible, règles du fabricant, placement puis routage, sorties ; références : chaîne d'outils, schéma, routage | dev-hard et ses notes |
 
-Toutes sont construites. Pistes : `ble-protocol-design`, `kotlin-multiplatform-desktop`,
-`power-measurement`, `data-recording`, une skill PCB pour Altium.
+| `ble-protocol-design` | protocole applicatif sur GATT : document de format versionné, un message par notification, commandes acquittées, accusé applicatif et reprise, horloge et boot id, budget de débit, sécurité, tests | firmwares et appli, web |
+| `inter-mcu-link` | liaison entre deux MCU ou cœurs : COBS/SLIP et CRC catalogué, timeouts mesurés, accusés, boot id, DMA, compteurs des deux côtés | firmwares, web |
+| `data-recording` | enregistrer de bout en bout : compteurs par étape, brut d'abord, enregistrements avec CRC, flash sans mise à jour en place, SQLite WAL, exports auto-décrits, horodatage | firmwares, appli, outils, web |
+| `sensor-driver` | pilote de capteur numérique : cœur portable, datasheet, relecture de config, FIFO, conversion, modèle hôte, récupération du bus | firmwares, web |
+| `power-measurement` | budget par état puis mesure, instruments et leurs pièges, marqueurs, moyenne sur cycles, batterie | notes de banc, web |
+| `hardware-bring-up` | première mise sous tension : ordre fixe, limite de courant, horloges, port de debug, boot report, audit du brochage contre le schéma, fiche par carte | notes d'analyse, web |
+| `kotlin-multiplatform-desktop` | modules JVM partagés avec une appli Compose Desktop, Gradle, packaging MSI, BLE et série sur PC, tests hors écran | appli Kotlin, web |
+| `pcb-altium` | Altium vu par un agent : ne jamais écrire ses fichiers, lire les sorties, versionner, OutJob, publication, revue depuis les sorties, liste de changements | dossier matériel, web |
+
+Toutes sont construites.
 
 ## Ce qui ne devient pas une skill de domaine
 

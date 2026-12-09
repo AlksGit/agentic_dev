@@ -58,11 +58,10 @@ Pas besoin de les retenir : `/agentic:help` les liste et dit laquelle sert maint
 | Commande | Pour |
 |---|---|
 | `/agentic:init`, `/agentic:migrate` | installer, remplacer un ancien système |
-| `/agentic:pm` | cadrer, brainstormer, découper |
+| `/agentic:pm` | cadrer, brainstormer, découper, mener une tâche sans code |
 | `/agentic:dev TASK-n` | coder une tâche |
 | `/agentic:decide` | répondre à la file de décisions |
 | `/agentic:status` | où on en est |
-| `/agentic:orchestrator` | travail sans code |
 | `/agentic:retro`, `/agentic:lesson` | tirer et remonter une leçon |
 | `agentic run` (second terminal) | enchaîner les tâches prêtes |
 

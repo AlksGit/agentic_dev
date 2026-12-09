@@ -3,6 +3,28 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-035 · Documents de design optionnels, vérifiés contre le code — acceptée
+- **Contexte** : les anciens systèmes avaient des documents de design ; ils servaient sur les
+  projets à plusieurs composants, ne servaient pas sur les démos, et des documents périmés ont
+  déjà coûté une demi-journée.
+- **Alternatives** : pas de documents ; des documents pour chaque tâche.
+- **Justification** : un réglage `design_dir`, vide par défaut. Un document n'existe que pour
+  ce qui dure ou joint des composants. Son statut (`brouillon → validé → tel que construit`) et
+  `verified_against` disent s'il est à jour ; ses « Écarts connus » disent où le code diverge.
+  Le relecteur refuse un diff qui contredit un document validé sans le mettre à jour.
+- **Réversibilité** : facile.
+
+## D-034 · Pas d'orchestrator : le travail sans code est une tâche que mène le PM — acceptée
+- **Contexte** : l'ancien système avait un rôle « orchestrator » pour enchaîner le travail,
+  répondre aux issues, et le travail sans code (vérifier une livraison, commander).
+- **Alternatives** : construire ce rôle ; laisser le travail sans code hors du backlog.
+- **Justification** : le runner enchaîne les tâches, le bureau des issues y répond ; reste le
+  travail sans diff, qu'aucun relecteur ne peut juger. Une tâche `kind: sans-code` garde la
+  traçabilité (critères, preuve, clôture) sans branche ni revue : le PM rassemble la preuve,
+  l'utilisateur valide. `agentic start` la refuse, le runner la saute, ses critères ne
+  peuvent pas être `auto`. Un achat de matériel en est une, sinon il n'est jamais passé.
+- **Réversibilité** : facile.
+
 ## D-033 · Savoir de domaine en skills listées par le projet, avec une liste de refus pour la revue — acceptée
 - **Contexte** : les anciens systèmes avaient des « snippets » par technologie (règles pour
   le dev, la revue, les corrections rapides) activés par un agent de configuration.
