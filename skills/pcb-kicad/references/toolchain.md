@@ -12,6 +12,48 @@ installed version before relying on it. Fallback that works: write files in an o
 with a small S-expression writer, then convert with `kicad-cli sch upgrade` / `pcb upgrade` /
 `sym upgrade`.
 
+## Which scripting interface
+
+- SWIG `pcbnew` module: deprecated since KiCad 9, still shipped in 9 and 10, removed in 11
+  (nightlies 10.99 no longer ship it). It reads and writes board files without the GUI, so on
+  9/10 it remains the tool for headless generation. It is a raw binding: names change between
+  major versions.
+- IPC API with `kicad-python` (pip `kicad-python`, imported as `kipy`, Python 3.9+, plus
+  `protobuf` and `pynng`): the stable, supported interface. On 9/10 it only talks to a running
+  KiCad GUI with the API server enabled (Preferences > Plugins), PCB editor only, no plotting or
+  export. KiCad 11 adds headless use through `kicad-cli`, schematic support and export.
+- On 9/10: SWIG for batch generation behind one module, `kicad-cli` for every check and export,
+  `kipy` only for edits to a board open in the GUI (the closed-file rule does not apply there,
+  KiCad holds the file). On 11: port the module to the IPC API.
+- Check `kipy`'s version against KiCad's with `KiCad.check_version` before relying on a call.
+
+## kicad-cli (KiCad 10)
+
+- `sch erc` and `pcb drc`: `--format json`, `--exit-code-violations`, `--severity-*`; for DRC
+  also `--schematic-parity`, `--refill-zones` and `--save-board` (keeps the refilled zones).
+- `sch export bom` (`--fields`, `--group-by`, `--exclude-dnp`, presets), `sch export netlist`,
+  `sch export pdf|svg|dxf`.
+- `pcb export gerbers` (`--board-plot-params` reuses the plot settings saved in the board),
+  `drill`, `pos` (`--exclude-dnp`, `--use-drill-file-origin`, `--side`), `ipc2581`, `odb`,
+  `ipcd356`, `step` and other 3D formats, `pdf`, `svg`, `dxf`, `stats`; `pcb render` for images.
+- `sch|pcb|sym|fp upgrade` for format conversion; `pcb import` for other CAD formats.
+- `jobset run -f <file>.kicad_jobset <project>`: runs a saved set of jobs (ERC, DRC, exports,
+  zip) in one call; commit the jobset so the fab package is reproducible.
+- Design variants (KiCad 10) change fields and DNP per variant: select the variant on export
+  where the command offers `--variant`, and state which one a fab package is built from.
+- `hpgl` exports are kept for compatibility only and do nothing in 10.
+
+## Version control
+
+- Commit: `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `.kicad_dru`, `sym-lib-table`,
+  `fp-lib-table`, project symbol, footprint and 3D-model libraries, `.kicad_jobset`, scripts.
+- Ignore: `*-backups/`, `.history/` (KiCad's own backup repository), `fp-info-cache`,
+  `*.kicad_prl` (per-user view settings), `*.lck` lock files, `_autosave-*` files.
+- Generated outputs (reports, renders, fab zips) are rebuilt from the sources; commit only the
+  fab package of a released revision, tagged.
+- KiCad's Project Manager has its own Git integration: it acts on the same repository, so the
+  agent's commits and the user's GUI commits share one history.
+
 ## Project layout
 
 - Scripts in `scripts/`, project symbols and footprints in `lib/`, referenced from the project's
@@ -28,7 +70,9 @@ with a small S-expression writer, then convert with `kicad-cli sch upgrade` / `p
 - Vias come back as `PCB_TRACK`: cast with `pcbnew.Cast_to_PCB_VIA()` before via calls.
 - The stack-up is not exposed: write the `(stackup ...)` block into the file after `SaveBoard()`.
 - Net classes: `SetNetclassPatternAssignment(pattern, class)`. Prefer exact net names for power
-  classes; a pattern like `VDD*` also catches `VDD_SEL` or `VDD_MON`.
+  classes; a pattern like `VDD*` also catches `VDD_SEL` or `VDD_MON`. A pattern is tried both as
+  wildcard and as regular expression, and since KiCad 9 a net can belong to several classes,
+  merged by their order in Board Setup: dump the effective class of each net after assignment.
 - A net class width is the default routing width, not the DRC minimum; the minimum comes from
   the board constraints. Autorouters take the class width as the width to use.
 - Non-plated holes are declared on copper layers: test the pad attribute, not the layer set,
@@ -65,3 +109,12 @@ with a small S-expression writer, then convert with `kicad-cli sch upgrade` / `p
   format the fab house asks for, zipped per revision.
 - Final checklist in the notes: ERC/DRC clean, BOM matches schematic, polarity and pin 1
   marked, fiducials if assembled, revision and date on the silkscreen.
+
+## Sources
+
+- https://dev-docs.kicad.org/en/apis-and-binding/pcbnew/
+- https://dev-docs.kicad.org/en/apis-and-binding/ipc-api/for-addon-developers/
+- https://pypi.org/project/kicad-python/
+- https://docs.kicad.org/10.0/en/cli/cli.html
+- https://docs.kicad.org/10.0/en/kicad/kicad.html (project files, version control)
+- https://www.kicad.org/blog/2026/03/Version-10.0.0-Released/

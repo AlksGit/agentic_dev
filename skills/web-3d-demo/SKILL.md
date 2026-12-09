@@ -18,6 +18,8 @@ single-file 3D concept page.
 - Inline every asset (model, texture, font) as a base64 data URI at build time.
 - Budget size: base64 adds a third. A model that blows the budget is refused; ask for a
   decimated one rather than shipping it.
+- Shrink a model with meshopt (its decoder inlines its own WebAssembly); Draco and KTX2 load
+  decoder files and workers at runtime, which a sandbox usually blocks.
 - The deliverable is one self-contained HTML file: no server, no asset folder, no network.
 
 ## Source and build
@@ -31,6 +33,10 @@ single-file 3D concept page.
 - Put a BVH bounds tree (`three-mesh-bvh`) on every dense mesh you raycast, built once at
   load: placement casts hundreds of rays per variant.
 - On a state change rebuild only the parts group; keep model, lights and environment.
+- Dispose the geometries, materials and textures of the group you replace: removing a mesh
+  from the scene frees no GPU memory. Watch `renderer.info.memory` across switches.
+- Pin one three.js release and read the migration guide before changing it: renames and
+  lighting changes break code copied from older examples.
 - Read `references/editing.md` when patching a long generated scene file or a Windows shell
   is involved.
 
@@ -50,12 +56,19 @@ single-file 3D concept page.
 ## Look
 
 - Environment lighting first (`RoomEnvironment` + PMREM): the biggest step from toy to render.
+- Colour textures are tagged `SRGBColorSpace`; normal, roughness and other data maps are not.
+  A wrong tag looks like a lighting problem and no light setting fixes it.
+- Cap the pixel ratio (`Math.min(devicePixelRatio, 2)`): a 3x screen renders nine times the
+  pixels for no visible gain.
+- Model at real scale, in metres: lights decay physically, so scale changes the lighting.
 - No raw primitive: rounded boxes, swept tubes of varying radius, bevelled extrusions.
 - Materials state function (elastomer grips, metal is rigid, matte polymer is light); define
   the set once and reuse it.
 - No bloom; outline only on hover or inspect; a soft contact shadow under the object.
 - The panel is product UI, not debug controls.
 - Read `references/look.md` when building shapes, materials, lighting or the panel.
+- Read `references/renderer.md` when setting up the renderer, colour, environment, disposal,
+  model compression or a three.js upgrade.
 
 ## Verify it yourself
 
@@ -87,6 +100,7 @@ single-file 3D concept page.
 ## Refus automatique
 
 - An import map, an ES-module CDN load, or any asset loaded at runtime instead of inlined.
+- A colour texture without `SRGBColorSpace`, or a data map with it.
 - A position hardcoded on an imported mesh, or a part placed by a single centre ray.
 - An attached part computed in world space instead of its housing's frame.
 - A visible interpenetration in any control combination, or a cut hiding one.

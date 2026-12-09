@@ -4,6 +4,11 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.3.1
+Les skills de domaine sont vérifiées contre les sources officielles et à jour (Android 16,
+KiCad 10, Django 6, CubeIDE 2, NCS sans Partition Manager, three.js récent) ; le détail est
+dans des fichiers de référence chargés à la demande.
+
 ## 0.3.0
 Skills de domaine (`domain_skills`), suivies par le dev, posées en questions par le PM,
 appliquées par le relecteur : `django-web`, `android-kotlin`, `python-desktop-ui`,

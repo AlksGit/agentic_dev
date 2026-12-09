@@ -16,9 +16,10 @@ host `CLAUDE.md`; this skill holds what is true for any such app.
 - Versions in the version catalog (`gradle/libs.versions.toml`), never inline in a module.
 - No DI framework unless agreed: the `Application` holds lazy singletons, ViewModels get them
   through `viewModelFactory { initializer { … } }`.
-- Never two files with the same name in the same package across modules: Android keeps only
-  one class, silently.
+- Never two same-named files in one package across modules: Android silently keeps one class.
 - minSdk is set by the oldest real device that must run the app; say which in the host file.
+- targetSdk follows Play: by 31 August each year, updates must target the previous year's API
+  level (36 in 2026). Read the behaviour changes of every level crossed.
 
 ## State and threads
 
@@ -30,32 +31,32 @@ host `CLAUDE.md`; this skill holds what is true for any such app.
 
 ## Bluetooth LE
 
+Read `references/ble.md` when writing or reviewing scanning, connection, GATT or bonding code.
+
 - Permissions by API level: `BLUETOOTH_SCAN` (`neverForLocation`) and `BLUETOOTH_CONNECT`
   from 31; `ACCESS_FINE_LOCATION` with `maxSdkVersion="30"` before. Check at the entry point.
-- Up to API 30 a scan with location services off finds nothing and says nothing: check it.
-- Show why Bluetooth cannot work (no adapter, off, not allowed, location off); never fail
-  silently.
-- At most 5 scan starts in 30 s, or Android stops the app's scans without telling it. Count
-  the starts. Restart a long scan every few minutes: Android weakens it quietly.
+- Show why Bluetooth cannot work (no adapter, off, not allowed, location off): up to API 30 a
+  scan with location services off finds nothing and says nothing.
+- To pick a device, prefer `CompanionDeviceManager`: no location permission, background restart.
+- At most 5 scan starts in 30 s, or Android silently ignores the next (unofficial). Count them.
+  Restart a long scan before 30 minutes: it is quietly downgraded to opportunistic.
 - Scan hard only while nothing is connected; balanced once a device is.
-- Screen off: only filtered scan results arrive, and some controllers cannot filter on service
-  data. Filter on known addresses.
-- One GATT operation in flight, each awaited with a timeout (a `Mutex` and a
-  `CompletableDeferred`).
-- A fresh `BluetoothGatt` on every reconnect; always `disconnect()` then `close()` the old one.
+- Screen off, only filtered results arrive; filter on known addresses (service data may not).
+- One GATT operation in flight, MTU and priority included, each with a timeout (`Mutex`).
+- A fresh `BluetoothGatt` (`autoConnect = false`, `TRANSPORT_LE`) on every reconnect; always
+  `disconnect()` then `close()` the old one.
 - A partly discovered service or a failed CCCD write is a failure: drop the link, reconnect.
-- Listen to `ACTION_STATE_CHANGED` and drop every link when Bluetooth goes off: on some
-  versions the stack restarts without a disconnect callback, and the link stays stale.
-- API 33+ calls both the old and the new `onCharacteristicChanged`/`Read`: handle each event in
-  exactly one. Use the API 33 `writeCharacteristic(…, value, …)` overloads behind a version
-  check.
-- Retry a write the peripheral answers as busy, a few times with a short delay.
+- On `ACTION_STATE_CHANGED` to off, drop every link: some stacks restart with no disconnect.
+- API 33+ calls the new `onCharacteristicChanged`/`Read`, whose default bodies call the old
+  ones: override both, never call `super` in the new ones, or each event is handled twice.
+- Use the API 33 `writeCharacteristic(…, value, …)` overloads behind a version check; retry a
+  busy write (`ERROR_GATT_WRITE_REQUEST_BUSY` or the peripheral) a few times, short delay.
 
 ## Background work
 
-- Continuous collection runs in a foreground service of type `connectedDevice`; start it only
-  once `BLUETOOTH_CONNECT` is granted (API 34+ refuses it otherwise).
-- Ask for `POST_NOTIFICATIONS` on API 33+, and keep working if it is refused.
+- Collection runs in a `connectedDevice` foreground service; start it only once a Bluetooth
+  runtime permission is granted, or API 34+ throws `SecurityException`.
+- Ask for `POST_NOTIFICATIONS` (API 33+); if refused, keep working: the service still runs.
 - "Screen off, locked, on battery, one hour or more" is proven on the real target device.
 
 ## Data
@@ -64,10 +65,10 @@ host `CLAUDE.md`; this skill holds what is true for any such app.
   transaction per row caps throughput.
 - The producer never waits for storage. A busy database means retry, never drop.
 - Store raw payloads as received, decode later; count and keep unknown types.
-- Long recordings are read into primitive arrays, never one object per sample; refuse cleanly
-  before running out of memory.
+- Read long recordings into primitive arrays, never one object per sample; refuse before OOM.
 - Caches are bounded by size, kept on disk to survive process death.
-- A database upgrade is tested by installing over the previous build.
+- Schema exported to version control; every migration tested (Room `MigrationTestHelper`) and
+  by installing over the previous build. A missing migration crashes at open.
 - Files leave the app through a `FileProvider`; export formats and headers are not translated.
 
 ## Charts
@@ -80,32 +81,38 @@ host `CLAUDE.md`; this skill holds what is true for any such app.
 
 ## Layout and text
 
-- Lay out by window size in dp (compact below 600 wide or 480 high), never by device model.
-- `adjustResize` and edge-to-edge insets handled.
-- Every screen checked at the real screen ratio, both orientations, every language: text gets
-  cut.
+Read `references/compose-ui.md` when building screens, fixing jank or adapting to tablets.
+
+- Lay out by window size class, never by device model: width compact < 600 dp, medium < 840,
+  expanded >= 840; height compact < 480. Wide windows get two panes (list-detail).
+- Targeting 35 enforces edge-to-edge, with no opt-out from 36: every screen handles insets;
+  `adjustResize` plus `imePadding()` for the keyboard.
+- Targeting 36: orientation locks are ignored on screens >= 600 dp, and back is predictive
+  (`onBackPressed` is not called; use `BackHandler`).
+- Check every screen at the real ratio, both orientations, every language: text gets cut.
 - All user text through one translation function, values as arguments; a unit test scans the
   sources so a missing translation fails the build.
 
 ## Tests and checks
 
-- Check command: the JVM module tests, `:app:testDebugUnitTest`, `:app:lint`,
-  `:app:assembleDebug`. No new lint error.
+- Check: JVM module tests, `:app:testDebugUnitTest`, `:app:lint`, `:app:assembleDebug`; no new
+  lint error.
+- Release runs R8 (`isMinifyEnabled`): test the minified build; measure performance only there.
+- `StrictMode` in debug builds, so disk or network access on the main thread shows at once.
 - Device tests (`connectedDebugAndroidTest`) on an emulator named with `ANDROID_SERIAL` when a
   real device may be plugged in; restart a long-running emulator before a full suite; device
   tests uninstall the app, reinstall after.
 - On Git Bash, set `MSYS_NO_PATHCONV=1` for `adb` paths on the device.
 - Wait on conditions, never on sleeps. A flaky test is never fixed by weakening its assertion.
-- Simulated devices exist only in debug builds (`FLAG_DEBUGGABLE`), so the app can be shown
-  without hardware.
+- Simulated devices exist only in debug builds (`FLAG_DEBUGGABLE`): demos need no hardware.
 - Anything on a real device or a real peripheral is a `humain` criterion: say what to observe.
 
 ## Demander
 
-- Raising minSdk or targetSdk; a new permission; a change to background or foreground-service
-  behaviour.
+- Raising minSdk or targetSdk; a new permission; a background or foreground-service change.
 - A schema change, a migration, a change to the export format.
 - The scan rhythm or connection parameters (battery, load on the peripheral).
+- Bonding a peripheral, or a hidden-API workaround (GATT cache refresh).
 - A new dependency or a DI framework; signing and release configuration.
 - Dropping a layout class (phone or tablet).
 
@@ -117,6 +124,7 @@ host `CLAUDE.md`; this skill holds what is true for any such app.
 - IO or heavy work on the main thread or in composition; one transaction per row on a stream;
   one object per sample in bulk reads.
 - A data path that swallows errors or drops data without counting it.
+- `fallbackToDestructiveMigration` on a database holding user data.
 - A user-visible string outside the translation function.
 - Simulated or debug features reachable in a release build.
 - A test weakened or a sleep added to make it pass; a new lint error.

@@ -80,4 +80,5 @@ For a pad, cradle or shield that takes the shape of the model:
    never from its own raycast: a separate cast falls back where it misses and the feature
    floats off the part.
 6. `mergeVertices` before `computeVertexNormals` on any hand-assembled geometry, or the
-   shading breaks into facets.
+   shading breaks into facets. It welds only vertices whose every attribute matches: delete
+   a stale `normal` (and `uv` if unused) first.

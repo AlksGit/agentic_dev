@@ -52,10 +52,14 @@ autoroute → import session and clean → fill zones → DRC with schematic par
 
 ## Autorouter practicalities (Freerouting)
 
-- Check the Java version the release needs; an older JRE refuses the jar. Install both
-  outside the repository and point to them with an env var.
-- Run headless with telemetry off; read the release's settings and check the log, since an
-  unknown flag is ignored silently.
+- KiCad 10 still exports Specctra DSN and imports SES (File menu, and `ExportSpecctraDSN` /
+  `ImportSpecctraSES` in `pcbnew`): the autorouter stays an external step.
+- Check the Java version the release needs (recent releases ask for a JRE 25); an older JRE
+  refuses the jar. Install both outside the repository and point to them with an env var.
+- Run headless: `-de board.dsn -do board.ses`, settings as `--section.key=value`, telemetry off
+  (`--usage_and_diagnostic_data.basic_telemetry=false`, or `--feature_flags.offline_mode=true`).
+  Read the release's CLI documentation and check the log: an unknown flag is ignored silently,
+  and flags changed between 1.x and 2.x.
 - A run stops improving after a number of passes; more passes do not help. Change the
   placement or the strategy instead.
 
@@ -69,3 +73,8 @@ autoroute → import session and clean → fill zones → DRC with schematic par
 - At a plateau, present options with a recommendation: re-place, enlarge, add or repurpose a
   layer (an inner layer as signal next to a solid ground plane, power poured after routing),
   or finish by hand.
+
+## Sources
+
+- https://github.com/freerouting/freerouting (README and docs/command_line_arguments.md)
+- https://www.kicad.org/blog/2026/08/KiCad-10.0.6-Release/ (Specctra DSN export fixes in 10.x)
