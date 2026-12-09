@@ -36,7 +36,7 @@ Chaque nouveau clone du projet refait l'étape 2 une fois : la doc confirme que
 
 ### Projet qui a déjà son propre système d'agents
 
-`/agentic:migrate`, sur une branche dédiée. Rien n'est supprimé sans ton accord, et tout passe
+`/agentic:migrate` (**construit**), sur une branche dédiée. Rien n'est supprimé sans ton accord, et tout passe
 par des commits (donc récupérable).
 
 1. **Inventaire** : `.claude/commands/agents/*`, `settings*.json`, backlog, journal de
@@ -50,8 +50,9 @@ par des commits (donc récupérable).
 | générique, absent du plugin | proposé comme leçon à remonter (section 4) |
 | contradictoire avec le plugin | question dans la file : on garde laquelle ? |
 
-3. **Conversion** du backlog en fichiers de tâches par script, journal de décisions conservé
-   tel quel.
+3. **Conversion** du backlog en fichiers de tâches par la skill, validée par `agentic check` :
+   les formats de backlog varient trop d'un projet à l'autre pour un script. L'ancien id reste
+   dans le Contexte de chaque tâche. Journal de décisions conservé tel quel.
 4. `/agentic:init` pour la suite, comme un projet neuf.
 5. Rapport : ce qui a été repris, supprimé, remonté, et ce qui attend ta décision.
 
