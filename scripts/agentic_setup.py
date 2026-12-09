@@ -4,7 +4,7 @@
                 [--decisions-log docs/decisions.md] [--build "..."] [--install "npm ci"] [--level 1]
                 [--preview "cmd that renders what the user looks at"] [--preview-open FILE|URL] [--shared-remote NAME]
                 [--state-remote NAME] [--issues github] [--issue-trusted login,login]
-                [--skills django-web,embedded-stm32] [--design docs/design] [--ci github|gitlab|none] [--dry-run] [--marketplace|--no-marketplace]
+                [--skills django-web,embedded-stm32] [--design docs/design] [--hub pro|perso] [--ci github|gitlab|none] [--dry-run] [--marketplace|--no-marketplace]
 
 Never overwrites: existing files are kept, settings.json is merged (deny rules and
 marketplace added), CLAUDE.md gets one line appended if it does not mention agentic yet.
@@ -144,6 +144,13 @@ def main(root, args):
             path = os.path.join(root, rel)
             os.makedirs(os.path.dirname(path) or root, exist_ok=True)
             writer(path)
+    hub = opt(args, "--hub", "")
+    if hub and "--dry-run" not in args:
+        import agentic_board
+        try:
+            print(agentic_board.add(root, hub))
+        except SystemExit as e:  # no remote yet: the project works, only the dashboard waits
+            print(f"dashboard: not added ({e}); later: agentic board add {root} --hub {hub}")
     if not installed_from_marketplace() and "--marketplace" not in args:
         print("note: plugin loaded from a working copy, marketplace not declared in settings.json")
     if shutil.which("python") is None and shutil.which("python3") is None:
