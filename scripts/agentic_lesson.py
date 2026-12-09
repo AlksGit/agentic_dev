@@ -13,6 +13,8 @@ import re
 import subprocess
 import sys
 
+import agentic as core
+
 PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOOTER = "\n\n---\n*Leçon remontée par `/agentic:lesson`, relue avant envoi.*\n"
 
@@ -97,8 +99,8 @@ def cmd_lesson(root, cfg, tasks, queue, args):
         return 2
     labels = ["lesson"] + ([f"skill:{skill}"] if skill else [])
     for label in labels:  # an issue with a missing label is refused: make sure they exist
-        subprocess.run(["gh", "label", "create", label, "-R", repo, "--force"], capture_output=True)
-    cmd = ["gh", "issue", "create", "-R", repo, "--title", title, "--body", body.rstrip() + FOOTER]
+        subprocess.run([core.find_gh(), "label", "create", label, "-R", repo, "--force"], capture_output=True)
+    cmd = [core.find_gh(), "issue", "create", "-R", repo, "--title", title, "--body", body.rstrip() + FOOTER]
     for label in labels:
         cmd += ["--label", label]
     try:
