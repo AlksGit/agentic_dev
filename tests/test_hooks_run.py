@@ -25,7 +25,7 @@ class Run(unittest.TestCase):
 
     def run_with(self, windows):
         env = {k: v for k, v in os.environ.items() if k.upper() != "WINDIR"}
-        env["PATH"] = self.bin + os.pathsep + os.path.dirname(SH)
+        env["PATH"] = self.bin  # only the fakes: command -v and exec are built into sh
         if windows:
             env["WINDIR"] = "C:\Windows"
         out = subprocess.run([SH, RUN, "hook.py", "--x"], env=env, capture_output=True, text=True)
