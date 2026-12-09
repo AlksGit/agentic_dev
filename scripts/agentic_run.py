@@ -836,11 +836,13 @@ class Runner:
             code, lines = self.install(c)
             if code:
                 raise Abort(f"red: `{self.cfg['install_command']}` fails: {tail(chr(10).join(lines))}")
-            for cmd in (self.cfg.get("build_command"), self.cfg.get("check_command")):
-                if cmd:
-                    code, lines = work.run_shell(cmd, c)
-                    if code:
-                        raise Abort(f"red: `{cmd}` fails after the merge: {tail(chr(10).join(lines))}")
+            exclusive = self.cfg.get("exclusive_checks", True)
+            with (work.CheckLock(c, say=lambda m: self.say(m, tid)) if exclusive else work._nothing()):
+                for cmd in (self.cfg.get("build_command"), self.cfg.get("check_command")):
+                    if cmd:
+                        code, lines = work.run_shell(cmd, c)
+                        if code:
+                            raise Abort(f"red: `{cmd}` fails after the merge: {tail(chr(10).join(lines))}")
             code, out = cli(c, "close", tid)
             if code:
                 raise Abort(f"close: {tail(out, 3)}")

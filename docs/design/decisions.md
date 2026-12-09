@@ -3,6 +3,17 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-033 · Savoir de domaine en skills listées par le projet, avec une liste de refus pour la revue — acceptée
+- **Contexte** : les anciens systèmes avaient des « snippets » par technologie (règles pour
+  le dev, la revue, les corrections rapides) activés par un agent de configuration.
+- **Alternatives** : tout dans le `CLAUDE.md` hôte (se répète d'un projet à l'autre) ;
+  laisser Claude choisir une skill d'après sa description (incertain pour le relecteur).
+- **Justification** : le projet nomme ses skills (`domain_skills`), `/agentic:init` les
+  propose d'après la stack. Chaque skill a deux sections lues par les rôles : « Demander »
+  (questions à trancher au cadrage) et « Refus automatique » (constats qui refusent une
+  revue). Les faits propres au projet restent dans son `CLAUDE.md`.
+- **Réversibilité** : facile.
+
 ## D-032 · Les hooks passent par `sh hooks/run`, qui choisit python ou python3 — acceptée
 - **Contexte** : les hooks lançaient `python`. Kubuntu (et toute dérivée de Debian) n'a que
   `python3` ; sous Windows, `python3` peut n'être que le raccourci du Microsoft Store.

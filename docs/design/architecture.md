@@ -113,6 +113,8 @@ l'utilisateur, pas du projet.
 | `autonomy_level` | `1` |
 | `runner_budget` | 40 tours, 3 $ par tâche |
 | `private_names` | noms à ne jamais laisser sortir du projet (leçons remontées) |
+| `domain_skills` | skills de savoir-faire du projet (`django-web`, `embedded-stm32`…) : le dev les suit, le PM pose leurs questions « Demander », le relecteur refuse leur liste « Refus automatique » |
+| `exclusive_checks` | `true` par défaut : une seule vérification à la fois par projet, tous worktrees confondus (verrou dans le dossier git commun) |
 
 ## 6. Installation et mise à jour
 
