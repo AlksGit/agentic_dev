@@ -56,6 +56,25 @@ class Task:
                              if l.strip().startswith("- [") and not AC_RE.match(l.strip())]
 
 
+def find_gh(env=None):
+    """Path to the GitHub CLI. A program keeps the PATH it started with: gh installed while
+    the editor was open is missing from every session it launches. So look in gh's usual
+    Windows install folders too; "gh" when nothing is found (the call then fails cleanly)."""
+    import shutil
+    env = os.environ if env is None else env
+    found = shutil.which("gh", path=env.get("PATH"))
+    if found:
+        return found
+    if os.name == "nt":
+        for base in (env.get("ProgramFiles"), env.get("ProgramFiles(x86)"),
+                     os.path.join(env.get("LOCALAPPDATA", ""), "Programs") if env.get("LOCALAPPDATA") else None):
+            if base:
+                candidate = os.path.join(base, "GitHub CLI", "gh.exe")
+                if os.path.isfile(candidate):
+                    return candidate
+    return "gh"
+
+
 def write_json(path, data, tries=40, wait=0.05):
     """Write JSON atomically. On Windows the rename is refused while another process (the
     board, the session hook, `agentic status`) has the file open for reading: retry a while,

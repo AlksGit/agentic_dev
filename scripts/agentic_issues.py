@@ -14,6 +14,8 @@ import re
 import subprocess
 import time
 
+import agentic as core
+
 DRAFT_RE = re.compile(r"<<<AGENTIC-DRAFT\s*\n(.*?)\n\s*AGENTIC-DRAFT>>>", re.S)
 NO_RE = re.compile(r"^\s*(2\b|non\b|no\b|ne pas|ignor|laisse)", re.I)
 THREAD_LIMIT = 20000
@@ -97,7 +99,7 @@ class GitHub:
 
     def run(self, *args):
         try:
-            out = subprocess.run(["gh", *args], cwd=self.cwd, capture_output=True, text=True,
+            out = subprocess.run([core.find_gh(), *args], cwd=self.cwd, capture_output=True, text=True,
                                  encoding="utf-8", errors="replace", timeout=60,
                                  **({"creationflags": 0x08000000} if os.name == "nt" else {}))
         except (OSError, subprocess.SubprocessError) as e:
