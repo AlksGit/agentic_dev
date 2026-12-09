@@ -26,6 +26,7 @@ skills/
   orchestrator/SKILL.md  # travail sans code
   decide/SKILL.md        # dépiler la file de décisions
   help/SKILL.md          # aide-mémoire des commandes, et laquelle sert maintenant
+  status/SKILL.md        # où on en est : montre `agentic status` (haiku)
   init/SKILL.md          # installer dans un projet hôte
   migrate/SKILL.md       # remplacer un système d'agents existant
   lesson/SKILL.md        # remonter une leçon générique en issue
@@ -34,7 +35,6 @@ skills/
   <domaine>/             # savoir-faire, voir skills-catalog.md
 agents/
   reviewer.md            # lecture seule, contexte neuf
-  status.md              # photo instantanée, petit modèle
 hooks/
   hooks.json
 bin/
@@ -62,7 +62,7 @@ Règle : **skill par défaut**, subagent seulement quand l'isolement rapporte qu
 | Orchestrator | skill | interactif |
 | Decide | skill | dialogue de questions à choix |
 | Reviewer | subagent | contexte neuf (n'a pas vu le code s'écrire), outils en lecture seule |
-| Status | subagent | lecture seule, petit modèle, ne pollue pas le contexte |
+| Status | skill (`haiku`) + `agentic status` | l'état se calcule sans modèle ; la skill le montre (D-029) |
 | Exploration au cadrage | subagent (`Explore` intégré) | lecture seule, ne rapporte que la conclusion |
 | Spécialistes (méca, hard) | skill dev + skill de domaine | le rôle reste court, le savoir est chargé à la demande |
 
@@ -82,12 +82,13 @@ tenu par le subagent en lecture seule, la validation par une question à choix.
 
 | Hook | Événement | Effet |
 |---|---|---|
-| `status` | SessionStart | affiche tâches en cours, file en attente, état du runner |
+| `session_status` | SessionStart | dans un projet agentic, hors sessions du runner : `agentic status` dans le contexte de Claude et, au début ou à la reprise, affiché à l'utilisateur ; les sections du `CHANGELOG` parues depuis la dernière session du projet. **Construit** |
 | `guard_git` | PreToolUse `Bash\|PowerShell` | dans un projet agentic seulement (`.claude/agentic.json`) : bloque git destructif, `git add -A` / `.`, `commit -a`, `git -C` ; demande (`ask`) avant push ou merge vers l'intégration. **Construit**, avec ses tests |
 | `branch_first` | PreToolUse `Edit\|Write\|MultiEdit\|NotebookEdit` | bloque l'écriture sur la branche d'intégration, sauf dans `tasks_dir` et `decisions_log`. **Construit** |
 | `verify_on_stop` | Stop | sur une branche de tâche en revue : relance `agentic verify` si le code a changé depuis la dernière vérification verte, et bloque la fin si elle échoue. **Construit** |
 
-Un hook bloque en sortant avec le code 2 et un message qui dit **quoi faire à la place**.
+Chaque hook passe par `sh hooks/run <script>.py`, qui prend `python` sous Windows et `python3`
+ailleurs (D-032). Un hook bloque en sortant avec le code 2 et un message qui dit **quoi faire à la place**.
 Chaque script de hook a ses tests.
 
 Le hook `Stop` est neutralisé par Claude Code après 8 blocages consécutifs : le runner traite

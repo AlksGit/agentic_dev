@@ -62,12 +62,13 @@ par des commits (donc récupérable).
 - La mise à jour tourne en session interactive, après le premier message, avec un délai
   aléatoire de 10 minutes au plus. Claude Code affiche alors « Plugin updated … Run
   /reload-plugins to apply ». À la main : `claude plugin update agentic@agentic`.
-- **On incrémente `version` dans `plugin.json` à chaque release.** Sans changement de version,
+- **On incrémente `version` dans `plugin.json` à chaque release**, avec sa section dans
+  `CHANGELOG.md` (`## x.y.z`, une ou deux phrases pour l'utilisateur). Sans changement de version,
   de nouveaux commits ne sont pas pris (« already at the latest version »).
 - Aucun hook n'existe pour « plugin mis à jour ». On le fait nous-mêmes : le hook
   `SessionStart` compare la version chargée à la dernière vue par ce projet (gardée dans
   `${CLAUDE_PLUGIN_DATA}`, qui survit aux mises à jour) et affiche les entrées du `CHANGELOG`
-  entre les deux, par skill :
+  entre les deux (**construit** : `hooks/session_status.py`), par exemple :
   `agentic 1.4.0 : cad-solidworks — une leçon sur les plans de révolution.`
 - Le runner tourne en `claude -p` : la mise à jour automatique y est à vérifier (voir
   open-questions.md). Par défaut il utilise la version déjà installée.

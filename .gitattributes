@@ -1,0 +1,4 @@
+# Shell scripts run by sh: a CRLF checkout breaks them.
+bin/agentic text eol=lf
+hooks/run text eol=lf
+*.sh text eol=lf
