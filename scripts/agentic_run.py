@@ -156,12 +156,18 @@ def events_path(root):
 
 
 def load_state(root):
-    d = runner_dir(root)
-    try:
-        with open(os.path.join(d, "state.json"), encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {"tasks": {}}
+    path = os.path.join(runner_dir(root), "state.json")
+    # The runner may be replacing the file this very moment, which Windows refuses to readers:
+    # retry before concluding there is no state, or a restarting runner forgets its tasks.
+    for attempt in range(40):
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except PermissionError:
+            time.sleep(0.05)
+        except (OSError, ValueError):
+            break
+    return {"tasks": {}}
 
 
 def look_at(task_text):
@@ -399,10 +405,9 @@ class Runner:
 
     def save(self):
         self.state["updated"] = stamp()
-        path = os.path.join(self.dir, "state.json")
-        with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
-            json.dump(self.state, f, ensure_ascii=False, indent=2)
-        os.replace(path + ".tmp", path)
+        if not core.write_json(os.path.join(self.dir, "state.json"), self.state):
+            # Still held open by a reader after the retries: the next save writes it.
+            self.say("state.json occupé par un lecteur, enregistré au prochain tour")
 
     # ---- integration branch, written only from the control worktree --------------------
 

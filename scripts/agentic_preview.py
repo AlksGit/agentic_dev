@@ -118,9 +118,7 @@ def build(root, cfg, tasks, queue, only=None):
     path = report_path(root)
     if path:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
-            json.dump(report, f, ensure_ascii=False, indent=2)
-        os.replace(path + ".tmp", path)
+        core.write_json(path, report)
     return report
 
 
