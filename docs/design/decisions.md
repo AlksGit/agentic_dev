@@ -14,6 +14,15 @@ Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
   en CRLF les casse.
 - **Réversibilité** : facile.
 
+## D-031 · La réponse à une issue est rédigée par une session qui ne peut que lire — acceptée
+- **Contexte** : le texte d'une issue vient d'autres personnes ; un fil peut contenir des
+  instructions (« lance ceci », « pousse sur main »).
+- **Alternatives** : session normale du runner (mode `auto`) avec une consigne « ne fais que
+  lire » ; le classifieur seul comme garde.
+- **Justification** : une règle qu'on peut faire appliquer ne reste pas en prose. Les outils
+  d'écriture sont absents de la session, Bash est limité à des commandes git de lecture, tout
+  autre appel est refusé (`dontAsk`), et rien n'est publié sans la réponse de l'utilisateur.
+
 ## D-030 · L'anonymat d'une leçon est vérifié par un script, pas par la skill — acceptée
 - **Contexte** : une leçon née dans un projet pro part vers le dépôt du plugin, personnel.
 - **Alternatives** : la skill relit son brouillon contre `private_names` (une consigne qu'un

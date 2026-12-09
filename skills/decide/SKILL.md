@@ -39,6 +39,10 @@ Up to four questions per AskUserQuestion call, in the sorted order:
 - always a last option "Plus tard", which leaves the entry as it is;
 - the user may write a free answer instead; take it as given.
 
+`I` questions (an issue's answer): run `agentic issue show <n>` and show the draft in full,
+with the issue's link, before asking. Options as written; a free answer is a correction the
+runner redrafts from. Never post or edit the issue yourself: the runner does, after the answer.
+
 When an option needs context the queue entry lacks, read the tasks it blocks before asking.
 Never answer for the user.
 

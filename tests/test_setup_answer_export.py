@@ -89,6 +89,12 @@ class Setup(Base):
         ci = self.read(".github/workflows/agentic-check.yml")
         self.assertIn("run: pytest -q", ci)
         self.assertIn("branches: [dev]", ci)
+        self.assertEqual((cfg["issue_host"], cfg["issue_trusted"]), ("", []))
+
+    def test_issues_are_set_with_their_trusted_authors(self):
+        self.cli(*self.ARGS, "--issues", "github", "--issue-trusted", "bea, carl")
+        cfg = json.loads(self.read(".claude/agentic.json"))
+        self.assertEqual((cfg["issue_host"], cfg["issue_trusted"], cfg["issue_poll"]), ("github", ["bea", "carl"], 300))
 
     def test_idempotent_and_merges(self):
         os.makedirs(os.path.join(self.root, ".claude"))

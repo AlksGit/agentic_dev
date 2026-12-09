@@ -5,7 +5,10 @@ montre à chaque projet les sections parues depuis sa dernière session : une ou
 chacune, ce qui change pour l'utilisateur.
 
 ## 0.2.0
-`/agentic:status` et un état du projet affiché au début de chaque session ; le relecteur lit
+`/agentic:status` et un état du projet affiché au début de chaque session ; `/agentic:retro`,
+`/agentic:lesson` (envoi refusé tant que le brouillon nomme le projet) et `/agentic:migrate` ;
+le runner prépare les réponses aux issues qui te sont attribuées (`issue_host`), publiées
+après ton accord ; le relecteur lit
 la branche d'intégration dans la config ; `agentic board` trouve tout seul le build du tableau
 de bord ; les hooks tournent aussi sous Linux sans `python` (Kubuntu : `python3`).
 
