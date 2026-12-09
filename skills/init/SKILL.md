@@ -34,6 +34,10 @@ Talk to the user in French, short. Write files only through `agentic setup`.
 - Several people with their own agents on this repository: the remote they share
   (`--shared-remote origin`). Claims are then pushed there, so two runners never take the same
   task. Alone: none.
+- Colleagues who talk to the user's agents through issues assigned to them (GitHub only for
+  now): `--issues github --issue-trusted <their logins, comma-separated>`. The runner drafts an
+  answer to every issue assigned to the user, which the user approves in `/agentic:decide`
+  before it is posted. Only the listed logins are answered. Alone, or no GitHub: none.
 - Show this project on the multi-project dashboard (`agentic board`): the remote to publish
   its state to (`--state-remote origin`), on its own `agentic/state` branch. No remote: none.
 
@@ -48,7 +52,7 @@ through it, on one page. No such output yet: leave both empty; the PM sets them 
 2. Integration branch missing: create it from the current branch.
 3. Run, on the integration branch:
    `agentic setup --integration <b> --check "<cmd>" --install "<cmd>" --ci <github|gitlab|none> --level <n>`
-   plus `--preview "<cmd>" --preview-open <file>` and `--shared-remote <name>` and `--state-remote <name>` when answered. Several views (a normal and
+   plus `--preview "<cmd>" --preview-open <file>` and `--shared-remote <name>`, `--state-remote <name>`, `--issues github --issue-trusted <logins>` when answered. Several views (a normal and
    a large data set): afterwards, make `preview_open` a list in `.claude/agentic.json`.
    Show its output. It never overwrites; a line saying a file exists is for the user to see.
 4. `agentic index`.

@@ -1,8 +1,8 @@
 # Travailler à plusieurs sur un même projet
 
 Plusieurs personnes, chacune avec ses agents, sur un même dépôt. Deux problèmes distincts :
-ne pas prendre la même tâche, et se parler (questions techniques, revues de code). Le §1 est
-construit ; le reste est à construire (voir §5).
+ne pas prendre la même tâche, et se parler (questions techniques, revues de code). Le §1 et
+l'entrant du §2 sont construits ; le reste est à construire (voir §5).
 
 ## 1. Ne pas prendre la même tâche (construit)
 
@@ -91,8 +91,27 @@ tâche en ferait une seconde copie, qui diverge. La visibilité vient du tableau
 
 1. ~~Prise poussée sur le remote partagé, champ `owner`, tests avec deux runners sur un remote
    local.~~ Construit.
-2. Lecture des issues attribuées (`gh` d'abord), question `I` dans la file, publication et
-   réattribution après validation.
+2. ~~Lecture des issues attribuées (`gh` d'abord), question `I` dans la file, publication et
+   réattribution après validation.~~ Construit (voir « Tel que construit » ci-dessous).
 3. Issue sortante liée à une tâche qui attend.
 4. `glab`.
 5. Plus tard, si demandé : miroir tâche → issue.
+
+## 6. Tel que construit : les issues entrantes
+
+- Réglages : `issue_host` (`github`), `issue_trusted` (logins), `issue_poll` (secondes, 300).
+  `agentic setup --issues github --issue-trusted bea,carl`.
+- Le runner (`scripts/agentic_issues.py`) relève `gh issue list --assignee @me` toutes les
+  `issue_poll` secondes. Une issue est à traiter quand le dernier mot (dernier commentaire,
+  sinon l'auteur) n'est pas de l'utilisateur ; une intervention nouvelle la rouvre.
+- Auteur hors `issue_trusted` : signalé dans le flux, jamais traité.
+- Rédaction : une session `claude -p` au sommet de l'intégration, **en lecture seule** par
+  construction : `--tools Read,Grep,Glob,Bash`, Bash limité à `git log/show/diff/blame/grep`
+  par `--allowedTools`, `--permission-mode dontAsk` (tout le reste est refusé, vérifié avec le
+  vrai `claude`). Le fil lui arrive dans un bloc de code, présenté comme une donnée.
+- Question `I<n>` (« publier la réponse préparée ? ») ; `agentic issue show <n>` montre le
+  brouillon, `/agentic:decide` l'affiche en entier. Réponses : publier, ne pas répondre, ou un
+  texte de correction, qui relance une rédaction.
+- Publié : commentaire signé (« Réponse préparée par un agent, relue par <nom> »), puis
+  l'issue est réattribuée au dernier intervenant.
+- Une rédaction à la fois ; elle ne compte pas dans `runner_parallel`.

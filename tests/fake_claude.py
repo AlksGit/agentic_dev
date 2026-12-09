@@ -9,6 +9,7 @@ the dev skill would in runner mode. What it does is set by a line in the task's 
   fake: broken    claim delivery while the criterion fails, every time
   fake: long      run out of turns after committing part of the work, then deliver
   fake: spin      run out of turns without doing anything, every time
+  (an issue)      a prompt asking for an answer to an issue gets a draft back
   fake: leftover  deliver, leaving a process running that holds the output pipe (its pid in
                   leftover.pid, outside the worktree)
 """
@@ -37,8 +38,21 @@ def finish(result, subtype="success"):
     emit(type="result", subtype=subtype, result=f"Done.\n{result}", total_cost_usd=0.01, num_turns=3)
 
 
+def draft(prompt):
+    """An issue's answer: records how it was launched, then writes the draft."""
+    with open(os.path.join("..", "..", "..", "issue-args.json"), "w", encoding="utf-8") as f:
+        json.dump(sys.argv[1:], f)
+    emit(type="system", subtype="init")
+    asked = re.search(r"asks: (.*)", prompt)
+    body = "La fonction lit le fichier une seule fois." + (f" Corrigé : {asked.group(1)}" if asked else "")
+    finish("<<<AGENTIC-DRAFT" + chr(10) + body + chr(10) + "AGENTIC-DRAFT>>>")
+
+
 def main():
     prompt = sys.stdin.read()
+    if "<<<AGENTIC-DRAFT" in prompt:
+        draft(prompt)
+        return
     tid = re.search(r"TASK-\d+", prompt).group(0)
     emit(type="system", subtype="init")
     path = next(os.path.join("tasks", n) for n in os.listdir("tasks") if n.startswith(tid + "-"))

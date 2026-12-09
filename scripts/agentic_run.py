@@ -25,6 +25,7 @@ import threading
 import time
 
 import agentic as core
+import agentic_issues
 import agentic_work as work
 
 PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -32,7 +33,7 @@ SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "agentic.py")
 WORKTREES = ".claude/worktrees"
 CONTROL = "_integration"
 RESULT_RE = re.compile(r"^\s*AGENTIC-RESULT:\s*(delivered|blocked|failed)\b[ \t]*\|?(.*)$", re.M)
-YES_RE = re.compile(r"^\s*(1\b|valid|oui|ok\b|yes|go\b|merge|relanc|continu)", re.I)
+YES_RE = re.compile(r"^\s*(1\b|valid|oui|ok\b|yes|go\b|merge|relanc|continu|publi)", re.I)
 DATE_RE = re.compile(r"\s*\(\d{4}-\d\d-\d\d \d\d:\d\d\)\s*$")
 ACTIVE = ("running", "resume", "deliver", "merging", "waiting", "asking")
 
@@ -269,9 +270,10 @@ def summarize_tool(name, data):
 class Session(threading.Thread):
     """One headless claude session; streams its events, keeps the final result."""
 
-    def __init__(self, runner, task_id, cwd, number, prompt):
+    def __init__(self, runner, task_id, cwd, number, prompt, command=None):
         super().__init__(daemon=True)
         self.runner, self.task_id, self.cwd, self.number, self.prompt = runner, task_id, cwd, number, prompt
+        self.command = command
         self.result_text, self.cost, self.turns, self.subtype, self.error = "", 0.0, 0, "", ""
         self.proc = None
 
@@ -283,7 +285,7 @@ class Session(threading.Thread):
         group = ProcessGroup()
         try:
             with open(log_path, "w", encoding="utf-8", newline="\n") as log:
-                self.proc = subprocess.Popen(r.session_command(), cwd=self.cwd, env=env, stdin=subprocess.PIPE,
+                self.proc = subprocess.Popen(self.command or r.session_command(), cwd=self.cwd, env=env, stdin=subprocess.PIPE,
                                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                              encoding="utf-8", errors="replace", **group.popen_options())
                 group.adopt(self.proc)
@@ -362,6 +364,8 @@ class Runner:
         self.remote_down = False
         self.publish_due, self.published_at = False, 0.0
         self.scrub = scrubber(root)
+        # Issues assigned to the user (collaboration.md §2): off unless issue_host is set.
+        self.issues = agentic_issues.Desk(self) if cfg.get("issue_host") == "github" else None
 
     # ---- output ----------------------------------------------------------------------
 
@@ -631,11 +635,18 @@ class Runner:
         said = st.get("user_said")
         return f"{note} When validating, the user said ({said}) — follow it." if said else note
 
+    def user_name(self):
+        return git(self.root, "config", "user.name")[1] or "l'utilisateur"
+
     def wt(self, st):
         return os.path.join(self.root, *st["worktree"].split("/"))
 
-    def session_command(self):
-        cmd = list(self.claude) + ["-p", "--permission-mode", "auto", "--permission-prompts", "none",
+    def session_command(self, read_only=False):
+        # Read only (an issue's answer): the tools that write are not there at all, and any
+        # call outside the read-only list is denied, since nobody can answer a prompt.
+        mode = (["--tools", "Read,Grep,Glob,Bash", "--allowedTools", ",".join(agentic_issues.READ_ONLY_ALLOWED),
+                 "--permission-mode", "dontAsk"] if read_only else ["--permission-mode", "auto"])
+        cmd = list(self.claude) + ["-p", *mode, "--permission-prompts", "none",
                                    "--output-format", "stream-json", "--verbose",
                                    "--max-turns", str(self.max_turns), "--max-budget-usd", str(self.budget)]
         if self.model:
@@ -903,6 +914,8 @@ class Runner:
             if st and st["status"] == "resume":
                 self.launch(task.id, st)
             acted = True
+        if self.issues:
+            acted |= self.issues.step()
         self.publish_state()
         return acted
 
@@ -916,6 +929,8 @@ class Runner:
             for q in core.waits_for(t, tasks, queue):
                 if q in pending:
                     waiting.setdefault(q, []).append(t.id)
+        for qid in (self.issues.pending_questions() if self.issues else []):
+            waiting.setdefault(qid, []).append("issue")
         busy = [tid for tid, st in self.state["tasks"].items() if st.get("status") == "merging"]
         key = (tuple(sorted(waiting)), tuple(busy), tuple(sorted(self.refused)))
         if key == self.idle_key:
@@ -953,7 +968,7 @@ class Runner:
         try:
             while True:
                 acted = self.step()
-                if self.sessions or acted:
+                if self.sessions or (self.issues and self.issues.sessions) or acted:
                     time.sleep(0.5)
                     continue
                 self.idle_report()
@@ -968,6 +983,8 @@ class Runner:
         except KeyboardInterrupt:
             for s in self.sessions.values():
                 s.stop()
+            if self.issues:
+                self.issues.stop()
             for s in self.sessions.values():
                 s.join(timeout=10)
             self.say("arrêté ; les sessions interrompues reprendront au prochain agentic run")

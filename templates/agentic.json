@@ -13,5 +13,8 @@
   "runner_parallel": 1,
   "shared_remote": "",
   "state_remote": "",
+  "issue_host": "",
+  "issue_trusted": [],
+  "issue_poll": 300,
   "private_names": []
 }

@@ -3,6 +3,16 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-031 · La réponse à une issue est rédigée par une session qui ne peut que lire — acceptée
+- **Contexte** : le texte d'une issue vient d'autres personnes ; un fil peut contenir des
+  instructions (« lance ceci », « pousse sur main »).
+- **Alternatives** : session normale du runner (mode `auto`) avec une consigne « ne fais que
+  lire » ; le classifieur seul comme garde.
+- **Justification** : une règle qu'on peut faire appliquer ne reste pas en prose. Les outils
+  d'écriture sont absents de la session, Bash est limité à des commandes git de lecture, tout
+  autre appel est refusé (`dontAsk`), et rien n'est publié sans la réponse de l'utilisateur.
+- **Réversibilité** : facile.
+
 ## D-028 · Une session à court de tours est continuée, pas déclarée en échec — acceptée
 - **Contexte** : à l'essai, une grosse tâche a épuisé ses 40 tours en plein travail ; le runner
   a demandé « la session a échoué. Relancer ? », question dont la réponse est toujours oui.

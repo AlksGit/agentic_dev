@@ -16,6 +16,7 @@ Usage:
   agentic publish [--quiet]             state on the remote's agentic/state branch (state_remote)
   agentic board [add|list|...]          one dashboard for all the projects of a hub (agentic board -h)
   agentic export [--out FILE]           project state as JSON (the contract for dashboards)
+  agentic issue show N                  the answer the runner drafted for issue N
   agentic setup [options]               install the agentic files in a project (see --help)
   agentic run [options]                 run ready tasks headless, one claude -p each (see --help)
   agentic install-cli                   put the agentic command on this machine's PATH, once
@@ -32,7 +33,7 @@ AC_RE = re.compile(r"^- \[(?P<done>[ xX])\] (?P<id>AC\d+) — (?P<text>.+?) · v
                    r"(?P<method>auto|mesure|humain)(?P<detail>.*)$")
 SECTIONS = ("Contexte", "Critères d'acceptation", "Hors périmètre", "Livré")
 ID_RE = re.compile(r"^TASK-\d{3,}$")
-QUEUE_RE = re.compile(r"^## (?P<id>[DVE]\d+) · (?P<question>.+)$")
+QUEUE_RE = re.compile(r"^## (?P<id>[DVEI]\d+) · (?P<question>.+)$")
 
 
 class Task:
@@ -274,6 +275,9 @@ def main(argv):
     tasks = load_tasks(tasks_dir)
     queue = parse_queue(os.path.join(tasks_dir, "QUEUE.md"))
     cmd = argv[0]
+    if cmd == "issue":
+        import agentic_issues
+        return agentic_issues.cmd_issue(root, cfg, tasks, queue, argv[1:])
     if cmd == "publish":
         import agentic_publish
         return agentic_publish.cmd_publish(root, cfg, tasks, queue, argv[1:])
