@@ -14,6 +14,14 @@ Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
   en CRLF les casse.
 - **Réversibilité** : facile.
 
+## D-030 · L'anonymat d'une leçon est vérifié par un script, pas par la skill — acceptée
+- **Contexte** : une leçon née dans un projet pro part vers le dépôt du plugin, personnel.
+- **Alternatives** : la skill relit son brouillon contre `private_names` (une consigne qu'un
+  modèle peut oublier).
+- **Justification** : une règle qu'on peut faire appliquer ne reste pas en prose.
+  `agentic lesson send` refuse d'appeler `gh` tant que la vérification trouve un nom du
+  projet ; les noms évidents (dossier, remotes) n'ont pas à être listés à la main.
+
 ## D-029 · Le status est une commande et un hook, pas un subagent — acceptée
 - **Contexte** : le design prévoyait un subagent « status » sur un petit modèle.
 - **Alternatives** : subagent qui lit les fichiers et résume ; skill qui laisse le modèle
@@ -22,6 +30,7 @@ Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
   même texte sert au hook de début de session (contexte de Claude et message à l'utilisateur)
   et à `/agentic:status`, une skill sur `haiku` qui ne fait que le montrer. Pas de compte
   faux, pas de coût, une seule source de vérité.
+
 - **Réversibilité** : facile.
 
 ## D-028 · Une session à court de tours est continuée, pas déclarée en échec — acceptée

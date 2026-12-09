@@ -17,6 +17,7 @@ Usage:
   agentic board [add|list|...]          one dashboard for all the projects of a hub (agentic board -h)
   agentic export [--out FILE]           project state as JSON (the contract for dashboards)
   agentic status                        where the project stands, in a few lines
+  agentic lesson check|send FILE ...    a generic lesson for the plugin's repository (anonymity checked)
   agentic setup [options]               install the agentic files in a project (see --help)
   agentic run [options]                 run ready tasks headless, one claude -p each (see --help)
   agentic install-cli                   put the agentic command on this machine's PATH, once
@@ -278,6 +279,9 @@ def main(argv):
     if cmd == "status":
         import agentic_status
         return agentic_status.cmd_status(root, cfg, tasks, queue, argv[1:])
+    if cmd == "lesson":
+        import agentic_lesson
+        return agentic_lesson.cmd_lesson(root, cfg, tasks, queue, argv[1:])
     if cmd == "publish":
         import agentic_publish
         return agentic_publish.cmd_publish(root, cfg, tasks, queue, argv[1:])
