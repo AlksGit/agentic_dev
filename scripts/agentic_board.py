@@ -123,6 +123,15 @@ def resolve(target, local=""):
     return target, local
 
 
+def add(target, hub, local=""):
+    """Put a project on a hub's list (replacing the same URL); returns the line to print."""
+    url, local = resolve(target, local)
+    projects = [p for p in read_hub(hub) if not same_url(p["url"], url)]
+    projects.append({"url": url, "local": os.path.abspath(local) if local else ""})
+    write_hub(hub, projects)
+    return f"hub {hub}: {url}" + (f" (local: {local})" if local else "") + f" · {hub_file(hub)}"
+
+
 def same_url(a, b):
     return a.rstrip("/").removesuffix(".git").lower() == b.rstrip("/").removesuffix(".git").lower()
 
@@ -337,11 +346,7 @@ def main(args):
         return 0
     hub = opt(args, "--hub", "pro")
     if args[:1] == ["add"] and len(args) > 1:
-        url, local = resolve(args[1], opt(args, "--local", ""))
-        projects = [p for p in read_hub(hub) if not same_url(p["url"], url)]
-        projects.append({"url": url, "local": os.path.abspath(local) if local else ""})
-        write_hub(hub, projects)
-        print(f"hub {hub}: {url}" + (f" (local: {local})" if local else "") + f" · {hub_file(hub)}")
+        print(add(args[1], hub, opt(args, "--local", "")))
         return 0
     if args[:1] == ["remove"] and len(args) > 1:
         projects = read_hub(hub)

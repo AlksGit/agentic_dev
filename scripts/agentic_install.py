@@ -82,8 +82,11 @@ def this_terminal(folder):
     """How to use the command at once: a terminal keeps the PATH it started with, and all the
     terminals of one VS Code keep the PATH VS Code started with."""
     if os.name == "nt":
-        return ("New terminals get it once their application restarts (all VS Code windows: "
-                "one program). Right now, in the terminal already open, by its kind:\n"
+        launcher = os.path.join(folder, "agentic.cmd")
+        return ("No restart needed. Right now, in any terminal, with the full path:\n"
+                f'  "{launcher}" run\n'
+                "Or open a terminal outside VS Code (cmd, Windows Terminal): it has the new PATH.\n"
+                "Or add it to the terminal already open, by its kind:\n"
                 f'  PowerShell (prompt PS C:\\...>):  $env:Path += ";{folder}"\n'
                 f'  cmd (prompt C:\\...>):            set PATH=%PATH%;{folder}\n'
                 f'  Git Bash:                        export PATH="$PATH:$(cygpath -u \'{folder}\')"\n'

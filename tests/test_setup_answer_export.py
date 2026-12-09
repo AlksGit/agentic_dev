@@ -2,6 +2,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -95,6 +96,34 @@ class Setup(Base):
         self.cli(*self.ARGS, "--issues", "github", "--issue-trusted", "bea, carl")
         cfg = json.loads(self.read(".claude/agentic.json"))
         self.assertEqual((cfg["issue_host"], cfg["issue_trusted"], cfg["issue_poll"]), ("github", ["bea", "carl"], 300))
+
+    def test_hub_puts_the_project_on_the_dashboard(self):
+        cfg_dir = tempfile.mkdtemp()
+        os.environ["AGENTIC_CONFIG_DIR"] = cfg_dir
+        try:
+            subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+            subprocess.run(["git", "remote", "add", "origin", "https://example.invalid/me/demo.git"],
+                           cwd=self.root, check=True)
+            code, out = self.cli(*self.ARGS, "--state-remote", "origin", "--hub", "perso")
+            self.assertEqual(code, 0, out)
+            with open(os.path.join(cfg_dir, "hubs", "perso.txt"), encoding="utf-8") as f:
+                hub = f.read()
+            self.assertIn("https://example.invalid/me/demo.git", hub)
+            self.assertIn(os.path.abspath(self.root), hub)
+        finally:
+            os.environ.pop("AGENTIC_CONFIG_DIR", None)
+
+    def test_hub_without_a_remote_says_so_and_goes_on(self):
+        cfg_dir = tempfile.mkdtemp()
+        os.environ["AGENTIC_CONFIG_DIR"] = cfg_dir
+        try:
+            subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+            code, out = self.cli(*self.ARGS, "--hub", "pro")
+            self.assertEqual(code, 0, out)
+            self.assertIn("dashboard: not added", out)
+            self.assertIn("agentic board add", out)
+        finally:
+            os.environ.pop("AGENTIC_CONFIG_DIR", None)
 
     def test_design_dir_is_set(self):
         self.cli(*self.ARGS, "--design", "docs/design")
