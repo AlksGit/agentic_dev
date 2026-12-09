@@ -278,7 +278,7 @@ class Session(threading.Thread):
     def run(self):
         r = self.runner
         log_path = os.path.join(r.dir, "logs", f"{self.task_id}-{self.number}.jsonl")
-        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.cwd)
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.cwd, AGENTIC_RUNNER="1")  # hooks: a runner session
         env.pop("CLAUDECODE", None)
         group = ProcessGroup()
         try:

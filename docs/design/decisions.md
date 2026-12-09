@@ -3,6 +3,27 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-032 · Les hooks passent par `sh hooks/run`, qui choisit python ou python3 — acceptée
+- **Contexte** : les hooks lançaient `python`. Kubuntu (et toute dérivée de Debian) n'a que
+  `python3` ; sous Windows, `python3` peut n'être que le raccourci du Microsoft Store.
+- **Alternatives** : `python3 … || python …` (relance le hook quand il bloque, code 2) ; forme
+  exec de Claude Code (même problème de nom) ; un lanceur en Node (une dépendance de plus).
+- **Justification** : Claude Code passe la commande d'un hook à `sh` sous Linux et à Git Bash
+  sous Windows (doc des hooks). `hooks/run` prend `python` sous Windows, `python3` ailleurs,
+  sans processus de plus. Les scripts `sh` sont figés en LF (`.gitattributes`) : un checkout
+  en CRLF les casse.
+- **Réversibilité** : facile.
+
+## D-029 · Le status est une commande et un hook, pas un subagent — acceptée
+- **Contexte** : le design prévoyait un subagent « status » sur un petit modèle.
+- **Alternatives** : subagent qui lit les fichiers et résume ; skill qui laisse le modèle
+  compter.
+- **Justification** : l'état se calcule sans modèle. `agentic status` le calcule une fois, le
+  même texte sert au hook de début de session (contexte de Claude et message à l'utilisateur)
+  et à `/agentic:status`, une skill sur `haiku` qui ne fait que le montrer. Pas de compte
+  faux, pas de coût, une seule source de vérité.
+- **Réversibilité** : facile.
+
 ## D-028 · Une session à court de tours est continuée, pas déclarée en échec — acceptée
 - **Contexte** : à l'essai, une grosse tâche a épuisé ses 40 tours en plein travail ; le runner
   a demandé « la session a échoué. Relancer ? », question dont la réponse est toujours oui.

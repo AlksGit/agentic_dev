@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+# Runs a hook's Python script: python on Windows (python3 there may be the Store's stub),
+# python3 elsewhere (Debian and Ubuntu derivatives have no python by default).
+# Usage, from hooks.json: sh "${CLAUDE_PLUGIN_ROOT}/hooks/run" "${CLAUDE_PLUGIN_ROOT}/hooks/<name>.py"
+if [ -n "$WINDIR" ] && command -v python >/dev/null 2>&1; then exec python "$@"; fi
+if command -v python3 >/dev/null 2>&1; then exec python3 "$@"; fi
+exec python "$@"
