@@ -88,14 +88,18 @@ retro / spécialiste
 
 Règles :
 - **Classer d'abord** : propre au projet → reste dans le projet ; générique → issue.
-- **Anonymiser** : pas de nom de projet, client, carte, pièce. La skill vérifie le brouillon
-  contre la liste `private_names` du `CLAUDE.md` hôte et refuse d'envoyer s'il en reste.
+- **Anonymiser** : pas de nom de projet, client, carte, pièce. `agentic lesson check` refuse
+  le nom du dossier du projet, les noms de ses remotes (propriétaire et dépôt), la liste
+  `private_names` de `.claude/agentic.json`, les adresses e-mail et les chemins de la machine ;
+  `agentic lesson send` refait la vérification avant `gh issue create`. **Construit**, avec
+  `/agentic:retro` (une leçon au plus par tâche) et `/agentic:lesson`.
 - **Tu valides le texte avant l'envoi** : une issue sort du poste, c'est une action visible.
 - **La notification arrive à la release, pas à l'issue.** Une issue n'est qu'une proposition ;
   les autres projets ne reçoivent que ce qui a été intégré, relu et versionné.
 - Ce dépôt traite ses issues avec son propre système (on mange notre propre cuisine).
 
-Ce dépôt est sur GitHub (privé) : envoi par `gh issue create`, depuis n'importe quel projet
+Le dépôt cible est le champ `repository` de `plugin.json`. Ce dépôt est sur GitHub (privé) :
+envoi par `gh issue create`, depuis n'importe quel projet
 hôte, qu'il soit sur GitHub ou GitLab. Chaque poste a donc besoin d'un accès à ce dépôt
 (`gh auth login` ou clé SSH), y compris les postes où l'on ne travaille que sur GitLab.
 

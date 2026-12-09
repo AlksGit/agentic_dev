@@ -3,6 +3,15 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-030 · L'anonymat d'une leçon est vérifié par un script, pas par la skill — acceptée
+- **Contexte** : une leçon née dans un projet pro part vers le dépôt du plugin, personnel.
+- **Alternatives** : la skill relit son brouillon contre `private_names` (une consigne qu'un
+  modèle peut oublier).
+- **Justification** : une règle qu'on peut faire appliquer ne reste pas en prose.
+  `agentic lesson send` refuse d'appeler `gh` tant que la vérification trouve un nom du
+  projet ; les noms évidents (dossier, remotes) n'ont pas à être listés à la main.
+- **Réversibilité** : facile.
+
 ## D-028 · Une session à court de tours est continuée, pas déclarée en échec — acceptée
 - **Contexte** : à l'essai, une grosse tâche a épuisé ses 40 tours en plein travail ; le runner
   a demandé « la session a échoué. Relancer ? », question dont la réponse est toujours oui.
