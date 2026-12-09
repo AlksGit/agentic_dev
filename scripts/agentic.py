@@ -53,6 +53,24 @@ class Task:
                              if l.strip().startswith("- [") and not AC_RE.match(l.strip())]
 
 
+def write_json(path, data, tries=40, wait=0.05):
+    """Write JSON atomically. On Windows the rename is refused while another process (the
+    board, the session hook, `agentic status`) has the file open for reading: retry a while,
+    then give up with False rather than crash the caller."""
+    import time
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    for attempt in range(tries):
+        try:
+            os.replace(tmp, path)
+            return True
+        except PermissionError:
+            if attempt == tries - 1:
+                return False
+            time.sleep(wait)
+
+
 def as_list(value):
     if value is None:
         return []
