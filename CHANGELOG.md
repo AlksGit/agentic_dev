@@ -4,6 +4,10 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.4.1
+`/agentic:init` demande le hub du dashboard (`pro` ou `perso`) et y inscrit le projet ;
+`gh` est trouvé même absent du PATH ; plus de « redémarre VS Code » pour la commande agentic.
+
 ## 0.4.0
 Huit skills de domaine de plus : `ble-protocol-design`, `inter-mcu-link`, `data-recording`,
 `sensor-driver`, `power-measurement`, `hardware-bring-up`, `kotlin-multiplatform-desktop`,
