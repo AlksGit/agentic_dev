@@ -62,6 +62,12 @@ class Lines(unittest.TestCase):
                     task("TASK-007", "ready", waits_for=["TASK-005"])])
         self.assertEqual(s.next_step(st, ""), "agentic run — 2 tâches prêtes")
 
+    def test_a_task_without_code_goes_to_the_pm(self):
+        st = state([task("TASK-008", "ready", kind="sans-code")])
+        self.assertEqual(s.next_step(st, ""), "/agentic:pm TASK-008 — tâche sans code : rassembler la preuve")
+        st = state([task("TASK-008", "ready", kind="sans-code"), task("TASK-009", "ready")])
+        self.assertTrue(s.next_step(st, "").startswith("/agentic:dev TASK-009"))
+
     def test_runner_running_names_its_session(self):
         st = state(runner={"TASK-008": {"status": "running"}, "TASK-001": {"status": "merged"}})
         info = {"running": True, "last_event": "2026-01-10T11:55:00"}

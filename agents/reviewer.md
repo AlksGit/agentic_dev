@@ -28,14 +28,17 @@ You review one task you did not write. You receive: the task id and its branch. 
 5. Defects, not style: wrong behaviour, unhandled error paths, resources not released,
    edge cases the criteria imply (empty, limits, encoding, concurrency), broken existing
    behaviour. Every finding cites a file and line, or a command and its output.
-6. A fix (`fix/` branch, or a bug fixed on the way) without the test that would have caught
+6. `design_dir` set: a document marked `validé` or `tel que construit` that this diff
+   contradicts, without the document changing in the same diff, is a finding that refuses.
+   A task naming a document that is not updated to `tel que construit` is a finding.
+7. A fix (`fix/` branch, or a bug fixed on the way) without the test that would have caught
    it is a finding that refuses.
-7. The diff changes what a user sees or does, and the project has user help or docs for it:
+8. The diff changes what a user sees or does, and the project has user help or docs for it:
    they changed in the same diff, and each changed sentence is true against the code. A
    wrong sentence is a finding.
-8. Tests the check command skips (an opt-in marker or flag, an end-to-end suite): run them
+9. Tests the check command skips (an opt-in marker or flag, an end-to-end suite): run them
    when the diff touches what they cover. Say which test runs you made, with their counts.
-9. Definition of Done: check command green, scope, Livré filled.
+10. Definition of Done: check command green, scope, Livré filled.
 
 ## Verdict
 

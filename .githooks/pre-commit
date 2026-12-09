@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuse private names in the staged diff (list: <git dir>/private-names.txt).
+if [ -n "$WINDIR" ]; then py=python; else py=python3; fi
+exec "$py" "$(git rev-parse --show-toplevel)/tools/check_names.py"

@@ -15,7 +15,7 @@ Answer in French. Show this table, then the "Maintenant" line.
 | coder une tâche avec moi | `/agentic:dev TASK-<n>` |
 | répondre aux questions en attente | `/agentic:decide` |
 | savoir où on en est | `/agentic:status` |
-| un travail sans code (vérifier, répondre, ouvrir des issues) | `/agentic:orchestrator` |
+| un travail sans code (vérifier une livraison, commander, répondre) | `/agentic:pm` (tâche sans code) |
 | tirer la leçon d'une tâche finie | `/agentic:retro` |
 | envoyer une leçon générique au dépôt du système | `/agentic:lesson` |
 | revoir cette liste | `/agentic:help` |

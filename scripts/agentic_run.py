@@ -585,7 +585,7 @@ class Runner:
     def pick(self, tasks, queue):
         ids = {t.id for t in tasks}
         for t in sorted(tasks, key=lambda t: t.id):
-            if t.state != "ready" or self.refused.get(t.id) == self.tip():
+            if t.state != "ready" or t.no_code or self.refused.get(t.id) == self.tip():
                 continue
             if self.state["tasks"].get(t.id, {}).get("status") in ACTIVE:
                 continue

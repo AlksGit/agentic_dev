@@ -96,6 +96,10 @@ class Setup(Base):
         cfg = json.loads(self.read(".claude/agentic.json"))
         self.assertEqual((cfg["issue_host"], cfg["issue_trusted"], cfg["issue_poll"]), ("github", ["bea", "carl"], 300))
 
+    def test_design_dir_is_set(self):
+        self.cli(*self.ARGS, "--design", "docs/design")
+        self.assertEqual(json.loads(self.read(".claude/agentic.json"))["design_dir"], "docs/design")
+
     def test_domain_skills_are_set(self):
         self.cli(*self.ARGS, "--skills", "django-web, embedded-stm32")
         cfg = json.loads(self.read(".claude/agentic.json"))

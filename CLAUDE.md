@@ -1,7 +1,7 @@
 # CLAUDE.md — agentic_dev
 
 Ce dépôt construit **agentic**, un plugin Claude Code : un système d'agents réutilisable (PM,
-Dev, Review, Status, Orchestrator, spécialistes) avec ses règles, ses hooks et son runner, à
+Dev, Review, Status, skills de domaine) avec ses règles, ses hooks et son runner, à
 installer dans des projets hôtes. Le design fait foi : `docs/design/` (commencer par README.md).
 
 ## Règle absolue : rien d'un projet réel
@@ -10,6 +10,8 @@ installer dans des projets hôtes. Le design fait foi : `docs/design/` (commence
   projet. Garder la leçon générique, retirer le nom propre. Inventer les exemples.
 - Ce qui dépend du projet devient un paramètre du projet hôte.
 - Avant tout commit : relire `git status` et le diff entier en cherchant les noms propres.
+  Le hook `.githooks/pre-commit` (`git config core.hooksPath .githooks`) refuse ceux de
+  `<git dir>/private-names.txt`, liste locale jamais versionnée : y ajouter tout nouveau nom.
 
 ## Sources : `docs/claude/` (local, non versionné)
 

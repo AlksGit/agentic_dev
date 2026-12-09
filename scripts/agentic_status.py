@@ -40,7 +40,10 @@ def next_step(state, me):
     tasks = state["tasks"]
     mine = [t for t in tasks if t["state"] in ("in-progress", "review")
             and t["branch"] and t["branch"] == state["current_branch"]]
-    ready = [t for t in tasks if t["state"] == "ready" and not t["waits_for"]]
+    ready = [t for t in tasks if t["state"] == "ready" and not t["waits_for"]
+             and t.get("kind") != "sans-code"]
+    no_code = [t for t in tasks if t["state"] == "ready" and not t["waits_for"]
+               and t.get("kind") == "sans-code"]
     if pending:
         return f"/agentic:decide — {len(pending)} question(s) attendent ta réponse"
     if mine:
@@ -49,6 +52,8 @@ def next_step(state, me):
         return f"agentic run — {len(ready)} tâches prêtes"
     if ready:
         return f"/agentic:dev {ready[0]['id']} — une tâche prête"
+    if no_code:
+        return f"/agentic:pm {no_code[0]['id']} — tâche sans code : rassembler la preuve"
     return "/agentic:pm — rien de prêt, il faut cadrer la suite"
 
 

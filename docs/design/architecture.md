@@ -23,7 +23,6 @@ Ce qu'un plugin **ne peut pas** livrer, et comment on compense :
 skills/
   pm/SKILL.md            # cadrage, découpage, critères, brainstorm
   dev/SKILL.md           # la branche d'abord, tests d'abord, self-review
-  orchestrator/SKILL.md  # travail sans code
   decide/SKILL.md        # dépiler la file de décisions
   help/SKILL.md          # aide-mémoire des commandes, et laquelle sert maintenant
   status/SKILL.md        # où on en est : montre `agentic status` (haiku)
@@ -59,7 +58,6 @@ Règle : **skill par défaut**, subagent seulement quand l'isolement rapporte qu
 |---|---|---|
 | PM | skill | interactif : pose des questions, ce qu'un subagent ne peut pas |
 | Dev | skill | interactif au niveau 0-1 ; dans le runner, chargé par la session `claude -p` |
-| Orchestrator | skill | interactif |
 | Decide | skill | dialogue de questions à choix |
 | Reviewer | subagent | contexte neuf (n'a pas vu le code s'écrire), outils en lecture seule |
 | Status | skill (`haiku`) + `agentic status` | l'état se calcule sans modèle ; la skill le montre (D-029) |
@@ -114,6 +112,7 @@ l'utilisateur, pas du projet.
 | `runner_budget` | 40 tours, 3 $ par tâche |
 | `private_names` | noms à ne jamais laisser sortir du projet (leçons remontées) |
 | `domain_skills` | skills de savoir-faire du projet (`django-web`, `embedded-stm32`…) : le dev les suit, le PM pose leurs questions « Demander », le relecteur refuse leur liste « Refus automatique » |
+| `design_dir` | vide par défaut ; un dossier pour les documents de design (`brouillon → validé → tel que construit`, `verified_against`) : le PM les écrit quand le travail joint des composants, le relecteur refuse un diff qui contredit un document validé (D-035) |
 | `exclusive_checks` | `true` par défaut : une seule vérification à la fois par projet, tous worktrees confondus (verrou dans le dossier git commun) |
 
 ## 6. Installation et mise à jour

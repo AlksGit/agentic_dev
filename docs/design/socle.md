@@ -11,7 +11,7 @@ du plugin ; celles qu'on peut faire appliquer le sont (voir architecture.md, sec
 | Dev | seul à écrire du code ; crée la branche en premier ; s'auto-relit | merge, push vers l'intégration, backlog, config des agents |
 | Review | diff, checklist / DoD, plan de test, propose le merge | modifier le code source |
 | Status | photo instantanée, lecture seule, petit modèle | écrire, envoyer, acquitter |
-| Orchestrator | vérifie les livraisons des autres, correspondance, issues | code, git en écriture, backlog |
+| (pas d'orchestrator) | le travail sans code est une tâche `kind: sans-code` menée par le PM ; les issues, par le runner (D-034) | |
 | Spécialiste | Dev + une skill de savoir-faire (voir skills-catalog.md) | idem Dev |
 
 ## Principes

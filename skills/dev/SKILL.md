@@ -36,6 +36,9 @@ Talk to the user in French, short; code, comments, identifiers and commits in En
 - A hook or a rule blocks you: say which and why; never work around it.
 - Two failures for the same reason: change the method, do not retune the same approach.
 - Generated files change only through their script.
+- The task names a design document: follow it. The code must differ: stop and ask (runner:
+  `blocked`). Before review, set it to `tel que construit`, list every divergence under Écarts
+  connus; `verified_against` gets the merge commit when the task closes.
 - A bug fixed, in a fix task or on the way, comes with the test that would have caught it,
   even a slower kind (end-to-end) when only that one can.
 - A change to what a user sees or does updates its user help or docs in the same commit.

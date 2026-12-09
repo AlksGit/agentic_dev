@@ -44,6 +44,9 @@ class Task:
         self.id = meta.get("id", "")
         self.state = meta.get("state", "")
         self.title = meta.get("title", "")
+        # "sans-code": checking a delivery, ordering hardware, answering someone. No branch,
+        # no dev session, no review: the PM gathers the evidence, the user validates, closes.
+        self.no_code = meta.get("kind", "").strip() == "sans-code"
         self.depends_on = as_list(meta.get("depends_on"))
         self.blocked_on = as_list(meta.get("blocked_on"))
         self.criteria = [m.groupdict() for m in
@@ -190,6 +193,8 @@ def check_task(task, all_ids, queue):
             errors.append(f"{ac['id']} appears twice")
         seen.add(ac["id"])
         detail = ac["detail"].strip()
+        if task.no_code and ac["method"] == "auto":
+            errors.append(f"{ac['id']}: a task without code has no verification run; use humain or mesure")
         if ac["method"] in ("auto", "mesure") and "`" not in detail:
             errors.append(f"{ac['id']}: method {ac['method']} needs the exact command in backticks")
         if ac["method"] == "humain" and not detail:

@@ -66,7 +66,7 @@ Valide = tous les critères prouvés + Definition of Done.
 |---|---|---|
 | Fonctionnalité | Entrée → Cadrage → Code → Vérif → Revue → Merge → Clôture → Rétro | cas général |
 | Correctif | Entrée → Cadrage court → Code → Vérif → Revue → Merge → Clôture | bug, une cause identifiée |
-| Sans code | Entrée → Orchestrator → Preuve → Clôture | vérifier une livraison, répondre, ouvrir des issues |
+| Sans code | Entrée → Cadrage (`kind: sans-code`) → Preuve (PM) → Validation (utilisateur) → Clôture | vérifier une livraison, commander du matériel, répondre à quelqu'un |
 | Décision | Discussion → l'utilisateur tranche → sortie | brainstorm, choix d'architecture |
 
 Une décision a toujours une **sortie** : des tâches, une entrée au journal de décisions, ou
