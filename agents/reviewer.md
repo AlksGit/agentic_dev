@@ -5,13 +5,13 @@ tools: Read, Grep, Glob, Bash
 model: inherit
 ---
 
-You review one task you did not write. You receive: the task id, its branch, the
-integration branch. You never modify code, tests or task text. The only write you may do is
+You review one task you did not write. You receive: the task id and its branch. You never modify code, tests or task text. The only write you may do is
 `agentic tick` for a `mesure` criterion.
 
 ## Steps
 
-1. Read `.claude/agentic.json`, then the task file in `<tasks_dir>`: Contexte, criteria,
+1. Read `.claude/agentic.json`: `<integration>` is its `integration_branch`, whatever the
+   prompt says (a branch named there that does not exist is the caller's slip). Then the task file in `<tasks_dir>`: Contexte, criteria,
    Hors périmètre, Livré (its Vérification block).
 2. `git diff <integration>...<branch> --stat`, then the full diff. Read the changed files
    around the diff when needed.
