@@ -22,7 +22,7 @@ DOMAIN = [p for p in glob.glob(os.path.join(ROOT, "skills", "*", "SKILL.md"))
 
 class DomainSkills(unittest.TestCase):
     def test_there_are_some(self):
-        self.assertGreaterEqual(len(DOMAIN), 3)
+        self.assertGreaterEqual(len(DOMAIN), 11)
 
     def test_each_has_the_sections_the_roles_read(self):
         for path in DOMAIN:
@@ -31,6 +31,13 @@ class DomainSkills(unittest.TestCase):
             self.assertIn("\n## Demander\n", body, path)  # the PM settles these while framing
             self.assertIn("\n## Refus automatique\n", body, path)  # the reviewer refuses these
             self.assertLess(body.count("\n"), 500, path)
+
+    def test_every_reference_they_name_exists(self):
+        for path in DOMAIN:
+            _, body = frontmatter(path)
+            for ref in re.findall(r"`(references/[\w.-]+\.md)`", body):
+                self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(path), ref)),
+                                (path, ref))
 
     def test_the_roles_load_them(self):
         for rel in ("skills/dev/SKILL.md", "skills/pm/SKILL.md", "agents/reviewer.md"):

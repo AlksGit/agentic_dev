@@ -12,16 +12,20 @@ principales, checklist), et des fichiers de référence chargés à la demande.
 
 | Skill | Contenu | Source |
 |---|---|---|
-| `web-3d-demo` | pages de démo three.js en un seul fichier : contraintes d'un artefact publié (pas d'import map, tout inliné, 16 Mo), build en un IIFE, performances (BVH), formes (boîtes arrondies, tubes à rayon variable, biseaux), matériaux qui disent la fonction, éclairage d'environnement sans bloom, panneau soigné (contrôles segmentés, clic pour inspecter, barre d'échelle, mode présentation, bilingue, puce de version), capture headless déterministe, livraison zippée | dev-meca, parties 1, 3, 7 à 10, 14 |
-| `web-3d-demo/organic-placement` | poser des pièces sur un maillage organique : raycast, normale moyennée, courbes continues, dégagements, coques moulées | dev-meca, parties 2, 4 à 6 |
-| `cad-solidworks` | piloter SolidWorks par COM : liaison tardive ou précoce, échecs silencieux, relire l'arbre au lieu de deviner, vérifier ce qu'une fonction a produit, assemblages par plans, révolutions, splines | dev-meca, partie 11 |
-| `mech-design` | concevoir pour l'assemblage et la fabrication : visserie avant le reste, familles de pièces, découpage dicté par le procédé, liaisons réglables et glissières, mesurer ce qu'on annonce | dev-meca, partie 12 |
-| `pcb-kicad` | chaîne KiCad scriptée sous Windows, budget de broches, revue électrique, schéma lisible par un humain, règles du fabricant, placement puis routage depuis une carte neuve à chaque fois | dev-hard, parties 1 à 4 |
-| `django-web` | **construite** : settings en package, services/selectors, `DecimalField` pour l'argent, migrations jamais retouchées, un code pour plusieurs clients (échelle réglage → module → option → fichier propre), front HTMX sans SPA, mobile, tests (bout en bout souvent opt-in, un pytest à la fois) | `CLAUDE.md` et agents d'un projet Django |
-| `embedded-stm32` | **construite** : zones `USER CODE` de CubeMX, `.ioc` seul pour les périphériques, build sans l'IDE, C sur microcontrôleur (volatile, timeouts, retours HAL), FreeRTOS, MISRA | snippets d'un ancien système |
-| `embedded-zephyr` | **construite** : `west`, overlays devicetree, Kconfig, logging, work queues, Bluetooth LE sur nRF | snippets d'un ancien système |
-| `android-kotlin` | à construire : Kotlin, Jetpack Compose, Gradle, tablette et smartphone | à recueillir |
-| `python-desktop-ui` | applications PySide6 au thème sombre `qdarkstyle`, graphiques matplotlib (backend QtAgg), choix d'un port série qui affiche le périphérique réel et pas seulement `COMx` | notes de préférences Python, `CLAUDE.md` d'un projet |
+| `django-web` | settings en package, services/selectors, `DecimalField` pour l'argent, migrations jamais retouchées, un code pour plusieurs clients, front HTMX sans SPA, mobile, tests | `CLAUDE.md` et agents d'un projet Django |
+| `android-kotlin` | modules JVM testables sans appareil, Bluetooth LE (permissions par version, rythme des scans, GATT sérialisé), service de premier plan, écritures groupées, graphiques décimés, mise en page par taille de fenêtre, traductions testées | deux applis Kotlin/Compose |
+| `python-desktop-ui` | pyproject, un moteur et une façade Qt, threads et signaux, textes et thème en tables testées, appareils par numéro de série, faux banc enregistré, pièges Windows, thème sombre et matplotlib QtAgg | outils de banc, notes de préférences |
+| `embedded-stm32` | CubeMX (`USER CODE`, un `.ioc` par carte, build CMake), périphériques et timing, mémoire externe, basse consommation et démarrage, FreeRTOS, MISRA | snippets d'un ancien système, historique de firmwares |
+| `embedded-zephyr` | `west`, overlays, Kconfig figé, patchs du SDK gardés par le build, nRF5340 double cœur, UARTE rapide, Bluetooth LE (abonnements, accusé applicatif, paramètres mesurés) | snippets d'un ancien système, historique de firmwares |
+| `hardware-bench` | inventaire du banc, identifier par numéro de série, prouver la liaison, sauvegarde et relecture, cible muette, compteurs par étape, essais longs et surveillances qui n'en réparent rien | notes de banc et outils de flashage |
+| `measurement-analysis` | fréquence mesurée, enregistrements troués refusés, plancher de bruit, témoin simultané, figures qui portent leurs paramètres, contrôleur indépendant | outils d'analyse spectrale, rapports de démo |
+| `web-3d-demo` | page three.js en un seul fichier ; références : placement sur un maillage organique, apparence et panneau, capture et publication, édition de longs scripts | dev-meca, parties 1 à 10 et 14 |
+| `cad-solidworks` | piloter SOLIDWORKS par la SOLIDWORKS API, échecs silencieux, relire l'arbre, vérifier ce qu'une fonction a produit | dev-meca, partie 11 |
+| `mech-design` | conception pour l'assemblage et la fabrication, indépendante de l'outil | dev-meca, partie 12 |
+| `pcb-kicad` | chaîne KiCad scriptée, budget de broches, pièces, revue électrique, schéma lisible, règles du fabricant, placement puis routage, sorties ; références : chaîne d'outils, schéma, routage | dev-hard et ses notes |
+
+Toutes sont construites. Pistes : `ble-protocol-design`, `kotlin-multiplatform-desktop`,
+`power-measurement`, `data-recording`, une skill PCB pour Altium.
 
 ## Ce qui ne devient pas une skill de domaine
 

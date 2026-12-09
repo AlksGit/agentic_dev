@@ -5,10 +5,13 @@ montre à chaque projet les sections parues depuis sa dernière session : une ou
 chacune, ce qui change pour l'utilisateur.
 
 ## 0.3.0
-Skills de domaine (`domain_skills`) : `django-web`, `embedded-stm32`, `embedded-zephyr`, suivies
-par le dev, posées en questions par le PM, appliquées par le relecteur ; une seule
+Skills de domaine (`domain_skills`), suivies par le dev, posées en questions par le PM,
+appliquées par le relecteur : `django-web`, `android-kotlin`, `python-desktop-ui`,
+`embedded-stm32`, `embedded-zephyr`, `hardware-bench`, `measurement-analysis`, `web-3d-demo`,
+`cad-solidworks`, `mech-design`, `pcb-kicad` ; une seule
 vérification à la fois par projet ; le PM pèse le risque d'une tâche et liste ses entrées ;
-un correctif vient avec son test, un écran modifié avec son aide.
+un correctif vient avec son test, un écran modifié avec son aide ; le dev dit ce qu'il n'a pas
+vérifié dans le même message, les tests qui touchent du matériel restent hors du contrôle.
 
 ## 0.2.0
 `/agentic:status` et un état du projet affiché au début de chaque session ; `/agentic:retro`,
