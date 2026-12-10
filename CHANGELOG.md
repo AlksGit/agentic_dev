@@ -4,6 +4,11 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.5.3
+- Le runner reprend une tâche qu'il avait prise juste avant d'être arrêté (pendant
+  l'installation de la worktree, par exemple) : elle ne reste plus en cours sans que personne
+  la fasse.
+
 ## 0.5.2
 Relecture d'init et de migrate face à de vrais projets multi-dépôts.
 - `/agentic:migrate` : lit init par son chemin (plus de boucle), part d'un arbre propre, un

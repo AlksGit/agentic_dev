@@ -637,6 +637,37 @@ class Runner:
         self.save()
         return True
 
+    def adopt_orphans(self):
+        """A runner stopped between its claim and saving its state (during install_command,
+        say) leaves a task in-progress, on its branch, in the runner's own worktree, but
+        unknown here: neither ready nor tracked, it would wait forever. Take it back. A task
+        the user started by hand has no worktree under WORKTREES, so it is left alone."""
+        tasks, _ = self.load(self.control)
+        for t in tasks:
+            branch = t.meta.get("branch", "").strip()
+            if t.state != "in-progress" or t.id in self.state["tasks"] or not branch:
+                continue
+            wt = os.path.join(self.wt_root, t.id)
+            if not os.path.isdir(wt):
+                continue
+            code, top = git(wt, "rev-parse", "--show-toplevel")
+            if code or os.path.normcase(os.path.realpath(top)) != os.path.normcase(os.path.realpath(wt)):
+                continue
+            if git(wt, "branch", "--show-current")[1] != branch:
+                continue
+            code, lines = self.install(wt)  # the stop may have cut it short
+            note = "The previous runner stopped right after claiming this task: start it."
+            if code:
+                note += (f" `{self.cfg.get('install_command')}` failed in your worktree: "
+                         f"{tail(chr(10).join(lines))}")
+            self.state["tasks"][t.id] = {
+                "title": t.title, "status": "resume", "branch": branch,
+                "worktree": f"{WORKTREES}/{t.id}", "sessions": 0, "stalled": 0, "cost_usd": 0.0,
+                "waiting_on": None, "waiting_kind": None, "note": note, "claimed": stamp()}
+            self.emit("task_claimed", t.id, title=t.title, branch=branch, adopted=True)
+            self.say(f"reprise : {t.title} ({branch}), le runner précédent s'était arrêté juste après l'avoir prise", t.id)
+        self.save()
+
     def install(self, cwd):
         """A fresh worktree has no dependencies: install_command puts them in (npm ci...)."""
         cmd = self.cfg.get("install_command")
@@ -975,6 +1006,7 @@ class Runner:
             if st.get("status") == "running":  # the previous runner stopped mid-session
                 st.update(status="resume", note="The previous runner stopped during your session: read the branch "
                                                 "state and the task file, then continue.")
+        self.adopt_orphans()
         self.emit("runner_start", level=self.level, parallel=self.parallel, max_turns=self.max_turns,
                   budget_usd=self.budget)
         self.say(f"niveau {self.level} · {self.parallel} en parallèle · {self.max_turns} tours et "
