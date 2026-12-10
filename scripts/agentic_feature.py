@@ -514,6 +514,32 @@ def cmd_mr(root, cfg, tasks, queue, args):
     return 0
 
 
+def tidy(root, remote, base, branches):
+    """After the merge: the local integration branch catches up with the forge, and the
+    feature's branches, merged, are deleted (the convention deletes a merged feature branch).
+    `git branch -d` keeps any branch that is not merged; a dirty checkout is left as it is."""
+    git(root, "fetch", "-q", "--prune", remote)
+    gone = list(dict.fromkeys(b for b in branches if b and b != base))
+    current = git(root, "rev-parse", "--abbrev-ref", "HEAD")[1]
+    if current in gone and not git(root, "status", "--porcelain", "--untracked-files=no")[1]:
+        git(root, "checkout", "-q", base)
+        current = git(root, "rev-parse", "--abbrev-ref", "HEAD")[1]
+    if current == base:
+        code, _ = git(root, "merge", "-q", "--ff-only", f"{remote}/{base}")
+    else:
+        code, _ = git(root, "fetch", "-q", remote, f"{base}:{base}")
+    print(f"  local {base}: {'up to date with ' + remote if code == 0 else 'not moved (git pull --ff-only ' + remote + ' ' + base + ')'}")
+    deleted, kept = [], []
+    for b in gone:
+        if git(root, "rev-parse", "--verify", "-q", f"refs/heads/{b}")[0]:
+            continue
+        (deleted if b != current and git(root, "branch", "-q", "-d", b)[0] == 0 else kept).append(b)
+    if deleted:
+        print(f"  deleted, merged: {', '.join(deleted)}")
+    if kept:
+        print(f"  kept: {', '.join(kept)} (checked out or not merged; the user decides)")
+
+
 def cmd_merge(root, cfg, tasks, queue, args):
     if not args:
         raise SystemExit("usage: agentic feature merge N")
@@ -537,13 +563,7 @@ def cmd_merge(root, cfg, tasks, queue, args):
     except SystemExit as e:
         reason = reason or str(e)
     print(f"#{key}: merged into {f['base']}, issue closed")
-    git(root, "fetch", "-q", "--prune", forge.remote)
-    current = git(root, "rev-parse", "--abbrev-ref", "HEAD")[1]
-    if current != f["base"]:  # bring the local integration branch to what the forge has
-        git(root, "fetch", "-q", forge.remote, f"{f['base']}:{f['base']}")
-    print("Next:")
-    print(f"  git pull --ff-only {forge.remote} {f['base']}" if current == f["base"] else f"  git checkout {f['base']}")
-    print(f"  git branch -d {f['branch']}   (merged: the user deletes it)")
+    tidy(root, forge.remote, f["base"], [t.meta.get("branch", "") for t in tasks_of(tasks, key)] + [f["branch"]])
     if reason:
         print(f"WARNING: issue #{key} ({reason}): close it and agentic feature sync {key}", file=sys.stderr)
     return 0

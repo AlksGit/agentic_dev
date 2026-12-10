@@ -4,6 +4,11 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.6.3
+Mode `features` : après le merge d'une feature, `agentic feature merge` remet la branche
+d'intégration locale à jour, s'y place si le checkout est propre, et supprime les branches de
+la feature et de ses tâches, mergées.
+
 ## 0.6.2
 Mode `features`, corrigé après un essai sur un vrai GitLab : le numéro d'une issue créée est
 lu aussi dans les adresses `work_items` ; la tâche d'une petite feature est relue contre la
