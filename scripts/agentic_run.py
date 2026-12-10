@@ -443,6 +443,12 @@ class Runner:
     def publish(self, sha, old):
         checkout = self.integration_checkout()
         if checkout:  # the user has it checked out: move it forward, never reset it
+            index = f"{self.tasks_rel}/INDEX.md"
+            dirty = [l.split(None, 1)[1] for l in git(checkout, "status", "--porcelain")[1].splitlines() if l.strip()]
+            if dirty == [index]:
+                # Only the generated index differs (a session ran `agentic index` without
+                # committing): it is regenerated from the task files, nothing is lost.
+                git(checkout, "checkout", "-q", "--", index)
             return git(checkout, "merge", "--ff-only", "-q", sha)
         return git(self.root, "update-ref", f"refs/heads/{self.integ}", sha, old)
 

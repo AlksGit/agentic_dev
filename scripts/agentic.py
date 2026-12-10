@@ -150,17 +150,24 @@ def parse_queue(path):
     return entries
 
 
-def project_root():
-    root = os.environ.get("CLAUDE_PROJECT_DIR")
-    if root:
-        return root
+def git_toplevel(cwd=None):
     try:
-        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=10)
+        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=cwd, capture_output=True,
+                             text=True, timeout=10)
         if out.returncode == 0 and out.stdout.strip():
-            return out.stdout.strip()
+            return os.path.normpath(out.stdout.strip())
     except (OSError, subprocess.SubprocessError):
         pass
-    return os.getcwd()
+    return ""
+
+
+def project_root():
+    """The agentic project of the repository you are in, before the folder Claude was opened
+    in: a workspace holding several repositories (a manifest, submodules) is not the project."""
+    here = git_toplevel()
+    if here and os.path.isfile(os.path.join(here, ".claude", "agentic.json")):
+        return here
+    return os.environ.get("CLAUDE_PROJECT_DIR") or here or os.getcwd()
 
 
 def load_config(root):
@@ -168,7 +175,10 @@ def load_config(root):
     if not os.path.exists(path):
         raise SystemExit(f"agentic: {path} is missing. Run /agentic:init in this project.")
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        try:
+            return json.load(f)
+        except ValueError as e:
+            raise SystemExit(f"agentic: {path} is not valid JSON ({e}). Fix it by hand; nothing was changed.")
 
 
 def load_tasks(tasks_dir):
@@ -199,9 +209,10 @@ def check_task(task, all_ids, queue):
             errors.append(f"section '## {s}' is missing")
     if not task.sections.get("Contexte", "").strip():
         errors.append("Contexte is empty")
-    if not task.sections.get("Hors périmètre", "").strip():
+    draft = task.state == "backlog"  # still being framed: criteria and scope come later
+    if not draft and not task.sections.get("Hors périmètre", "").strip():
         errors.append("Hors périmètre is empty: write what the task does not do")
-    if not task.criteria:
+    if not draft and not task.criteria:
         errors.append("no acceptance criterion in the expected form "
                       "'- [ ] AC1 — <texte> · vérif : auto|mesure|humain (...)'")
     for line in task.bad_ac_lines:

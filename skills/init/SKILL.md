@@ -6,15 +6,20 @@ disable-model-invocation: true
 
 # Init
 
-Talk to the user in French, short. Write files only through `agentic setup`.
+Talk to the user in French, short. Write files only through `agentic setup`, except the
+host `CLAUDE.md` lines, written before setup runs.
 
 ## 1. Look before asking
 
+0. `git rev-parse --show-toplevel` is not the folder Claude was opened in (a workspace holding
+   several repositories): stop. agentic is installed per repository: open Claude in it.
 1. `.claude/agentic.json` exists: the project is already set up; go to « Already set up ».
 2. An older agent system (`.claude/commands/agents/`, a backlog file, a reviewer-feedback
    file): stop and give `/agentic:migrate`, which installs while keeping its rules and tasks.
-3. Collect facts, without asking: `git status`, branches, `git remote -v` (GitHub or GitLab),
-   whether there are commits. If there is code, send the `Explore` subagent to find the
+   Skip this step when migrate sent you here.
+3. Collect facts, without asking: `git status`, branches, `git remote -v` (GitHub or GitLab;
+   the remote's real name, which is not always `origin`: use it in every `--*-remote`),
+   whether there are commits, uncommitted changes (installing never mixes with them). If there is code, send the `Explore` subagent to find the
    language, the test framework and the command that runs the tests.
 4. `python --version`: missing means the hooks cannot run; say so plainly.
 5. The install command, from the lockfile or manifest: `npm ci`, `pip install -r
@@ -27,7 +32,7 @@ Talk to the user in French, short. Write files only through `agentic setup`.
 
 ## 2. Ask (AskUserQuestion, at most 4 questions per call: three rounds)
 
-Round 1: domain skills, integration branch, check command, autonomy level.
+Round 1: domain skills, integration branch, check command (and build command), autonomy level.
 Round 2: CI, design documents, dashboard (remote and hub), names to keep private.
 Round 3, only when relevant: several people (shared remote), issues, preview.
 
@@ -39,12 +44,17 @@ Round 3, only when relevant: several people (shared remote), issues, preview.
 - Integration branch: an existing `dev` or `develop` if there is one, else `main`
   (recommended for a solo project); offer to create `dev`.
 - Check command: the one you found first, marked recommended. It must run without a human
-  and fail on a failing test. A project with no code yet: the command the stack will use.
+  and fail on a failing test. Run it once before proposing it: on Windows commands run in
+  `cmd`, where `./gradlew` is `gradlew`. A test that needs a device, an emulator or a probe
+  stays out of it. A project with no code yet: the command the stack will use.
+- Build command (`--build`), when building is a separate step the check does not do
+  (`west build`, `cmake --build`, a firmware image): it runs before the check.
 - CI: only if there is a remote. GitHub Actions or GitLab CI according to the remote, or none.
 - Autonomy level: 1 (recommended: you validate framing, human criteria and merges), 0, or 2.
 - Several people with their own agents on this repository: the remote they share
   (`--shared-remote origin`). Claims are then pushed there, so two runners never take the same
-  task. Alone: none.
+  task: the integration branch must accept direct pushes (not protected to merge requests
+  only). Alone: none. Two clones of the same repository on one machine count as two people.
 - Colleagues who talk to the user's agents through issues assigned to them (GitHub only for
   now): `--issues github --issue-trusted <their logins, comma-separated>`. The runner drafts an
   answer to every issue assigned to the user, which the user approves in `/agentic:decide`
@@ -91,16 +101,19 @@ through it, on one page. No such output yet: leave both empty; the PM sets them 
 
 ## Already set up
 
-A newer plugin brings settings the project does not have yet. Never reinstall.
-1. `agentic setup --dry-run`: an `update (+key, …)` line lists the settings it would add,
-   with their defaults.
-2. Ask only about what is unset or new: empty `domain_skills` (propose from the stack), no
-   `design_dir`, empty `private_names`; `state_remote` set but the project absent from
-   `agentic board list --hub pro` and `--hub perso`: which hub. Nothing to ask: say the project
-   is up to date and stop.
-3. `agentic setup` with only the options answered (`--skills`, `--design`, `--hub`,
-   `--private-names`…): it keeps every other setting. Show its output, then commit
-   `.claude/agentic.json` alone: "Update the agentic settings".
+A newer plugin brings settings and files the project does not have yet. Never reinstall.
+1. On the integration branch, with no uncommitted change: `agentic setup --dry-run`. Its lines
+   list what it would add: new settings with their defaults (`update (+key, …)`), deny rules
+   (`merge .claude/settings.json`), missing files.
+2. Ask only about what is unset or new, in one round: empty `domain_skills` (propose from the
+   stack); no `design_dir`; empty `private_names`; the project absent from both
+   `agentic board list --hub pro` and `--hub perso` (the dashboard: remote and hub); a Python
+   `install_command` without `.venv` (propose the venv one of section 1).
+3. Nothing listed and nothing to ask: say the project is up to date and stop. Otherwise
+   `agentic setup` with only the options answered (`--skills`, `--design`, `--hub`,
+   `--private-names`, `--install`…): it keeps every other setting. Show its output, stage
+   exactly the paths it printed, and commit: "Update the agentic settings".
+4. Then sections 3.7 and 3.8 (the command on the PATH, the plugin installed for good).
 
 ## End
 

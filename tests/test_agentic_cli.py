@@ -190,6 +190,40 @@ class Index(Base):
             self.assertIn("| — | 1/3 |", f.read())
 
 
+class ConfigDrafts(Base):
+    def test_backlog_draft_needs_no_criteria_yet(self):
+        text = GOOD.format(n="001", state="backlog", deps="", blocked="")
+        text = text.split("## Critères")[0] + "## Critères d'acceptation\n\n## Hors périmètre\n\n## Livré\n"
+        self.p.add("001", text=text)
+        code, out = self.p.run("check")
+        self.assertEqual(code, 0, out)
+
+    def test_invalid_config_is_said_plainly(self):
+        with open(os.path.join(self.p.root, ".claude", "agentic.json"), "w") as f:
+            f.write("{ broken")
+        with self.assertRaises(SystemExit) as ctx:
+            self.p.run("check")
+        self.assertIn("not valid JSON", str(ctx.exception))
+
+    def test_the_repository_you_are_in_wins(self):
+        inner = tempfile.mkdtemp()
+        try:
+            subprocess.run(["git", "init", "-q"], cwd=inner, check=True)
+            os.makedirs(os.path.join(inner, ".claude"))
+            with open(os.path.join(inner, ".claude", "agentic.json"), "w") as f:
+                json.dump({"tasks_dir": "tasks"}, f)
+            here = os.getcwd()
+            os.environ["CLAUDE_PROJECT_DIR"] = self.p.root
+            os.chdir(inner)
+            try:
+                self.assertEqual(os.path.normcase(os.path.realpath(agentic.project_root())),
+                                 os.path.normcase(os.path.realpath(inner)))
+            finally:
+                os.chdir(here)
+        finally:
+            shutil.rmtree(inner, ignore_errors=True)
+
+
 class Config(unittest.TestCase):
     def test_missing_config_points_to_init(self):
         root = tempfile.mkdtemp()
