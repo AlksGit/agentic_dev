@@ -4,6 +4,11 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.6.1
+Mode `features` : `agentic export` donne au tableau de bord la liste des features (état,
+tâches, liens vers l'issue et la merge request, issue pas à jour). `agentic publish` ne publie
+rien dans ce mode : le tableau de bord lit le clone local.
+
 ## 0.6.0
 Mode `features` (`agentic setup --workflow features`) pour les équipes dont la branche
 d'intégration ne bouge que par merge request : une issue et une branche par feature, les

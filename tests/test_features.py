@@ -283,6 +283,39 @@ class Features(unittest.TestCase):
         self.assertEqual(self.cli("feature", "merge", "1"), 1)
         self.assertIn("agentic feature mr 1", self.err)
 
+    # ---- what the board sees -----------------------------------------------------------
+
+    def test_export_lists_the_features_with_their_tasks(self):
+        self.start()
+        self.task("TASK-001", "1")
+        self.task("TASK-002", "1")
+        self.cli("feature", "sync", "1")
+        self.assertEqual(self.cli("export"), 0)
+        state = json.loads(self.out)
+        self.assertEqual(state["workflow"], "features")
+        f = state["features"][0]
+        self.assertEqual((f["issue"], f["branch"], f["state"], f["tasks"], f["done"]),
+                         (1, "feature/1-ajouter-le-capteur", "open", ["TASK-001", "TASK-002"], 0))
+        self.assertTrue(f["issue_up_to_date"])
+        self.assertEqual(state["tasks"][0]["feature"], "1")
+        self.task("TASK-003", "1")  # written by hand, not synced yet
+        self.cli("export")
+        self.assertFalse(json.loads(self.out)["features"][0]["issue_up_to_date"])
+
+    def test_issue_links_from_the_remote_url(self):
+        self.assertEqual(feature.web_url("git@git.example.org:team/fw/board.git"), "https://git.example.org/team/fw/board")
+        self.assertEqual(feature.web_url("https://user@git.example.org/team/app.git"), "https://git.example.org/team/app")
+        self.assertEqual(feature.issue_url("https://git.example.org/team/app", "gitlab", 4),
+                         "https://git.example.org/team/app/-/issues/4")
+        self.assertEqual(feature.issue_url("https://github.com/o/r", "github", 4), "https://github.com/o/r/issues/4")
+
+    def test_the_state_is_never_published_on_the_remote(self):
+        self.cfg["state_remote"] = "origin"
+        self.write_cfg()
+        self.assertEqual(self.cli("publish"), 0)
+        self.assertIn("off", self.out)
+        self.assertNotIn("agentic/state", sh(self.remote, "git", "branch", "--list"))
+
     # ---- worktrees read the local files of the main checkout ---------------------------
 
     def test_a_worktree_finds_the_config_and_tasks_of_the_main_checkout(self):

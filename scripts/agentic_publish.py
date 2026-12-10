@@ -8,7 +8,9 @@ integration branch are never touched. Pushed with a lease on the previous value,
 machines replacing it at once do not silently lose an update; the newest one wins at retry.
 
 Off unless `state_remote` names a remote in .claude/agentic.json: skills and the runner call
-it at every step that matters, and it does nothing in a project that does not publish.
+it at every step that matters, and it does nothing in a project that does not publish. Off
+in the features workflow too: there agent files never reach the repository, and the board
+reads the local clone.
 """
 import datetime
 import json
@@ -66,6 +68,8 @@ def publish(root, cfg, tasks, queue, base=None):
     remote = (cfg.get("state_remote") or "").strip()
     if not remote:
         return True, "off: no state_remote in .claude/agentic.json"
+    if cfg.get("workflow") == "features":  # agent files are never shared in the repository
+        return True, "off: the features workflow keeps the agentic state on this machine (the board reads the clone)"
     try:
         sha_tree = tree(root, snapshot(root, cfg, tasks, queue, base))
     except (RuntimeError, OSError, subprocess.SubprocessError) as e:
