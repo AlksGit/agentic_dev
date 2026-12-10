@@ -34,6 +34,8 @@ def main(argv):
         issue = db["issues"][args[2]]
         data = {"title": issue["title"], ("description" if kind == "gitlab" else "body"): issue["body"]}
         out = json.dumps(data)
+    elif obj == "issue" and verb == "close":
+        db["issues"][args[2]]["state"] = "closed"
     elif obj == "issue" and verb in ("update", "edit"):
         db["issues"][args[2]]["body"] = opt(args, "-d", "--body")
     elif obj in ("mr", "pr") and verb == "create":

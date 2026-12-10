@@ -166,7 +166,9 @@ class Forge:
     def number(text, kind):
         m = re.search(rf"/{kind}/(\d+)", text)
         if not m:
-            raise SystemExit(f"agentic: no {kind} number in the forge's answer: {text.strip()[-200:]}")
+            raise SystemExit(f"agentic: no number in the forge's answer: {text.strip()[-200:]}. "
+                             f"If it created something, do not run the command again: "
+                             f"agentic feature start --issue <number> attaches an existing issue")
         return int(m.group(1))
 
     def issue_create(self, title, body):
@@ -174,7 +176,7 @@ class Forge:
             out = self.run("issue", "create", "-R", self.repo, "-t", title, "-b", body)
         else:
             out = self.run("issue", "create", "-R", self.repo, "-t", title, "-d", body, "-y")
-        return self.number(out, "issues")
+        return self.number(out, "(?:issues|work_items)")  # recent GitLab answers /-/work_items/N
 
     def issue(self, n):
         if self.kind == "github":
@@ -196,6 +198,9 @@ class Forge:
         out = self.run("mr", "create", "-R", self.repo, "-s", source, "-b", target, "-t", title, "-d", body,
                        "-y", "--remove-source-branch")
         return self.number(out, "merge_requests"), out.strip().splitlines()[-1]
+
+    def issue_close(self, n):
+        self.run("issue", "close", str(n), "-R", self.repo)
 
     def mr_merge(self, n, sha):
         if self.kind == "github":
@@ -483,7 +488,7 @@ def cmd_mr(root, cfg, tasks, queue, args):
     sha = git(root, "rev-parse", "--short", branch)[1]
     ts = tasks_of(tasks, key)
     done = "\n".join(f"- {t.id} · {t.title}" for t in ts)
-    checked = "\n".join(f"- {l}" for l in lines) or "- (no command configured)"
+    checked = "\n".join(f"  - {l}" for l in lines) or "  - (no command configured)"
     body = (f"Closes #{key}\n\n## Vérifié par agentic\n\n"
             f"- branche à jour avec `{integ}`\n- depuis un checkout propre, commit {sha} :\n{checked}\n\n"
             f"## Tâches livrées\n\n{done}\n")
@@ -527,9 +532,20 @@ def cmd_merge(root, cfg, tasks, queue, args):
     f["state"] = "merged"
     save(root, cfg, features)
     reason = sync(root, cfg, tasks, queue, key, features, forge)
-    print(f"#{key}: merged into {f['base']}; the issue closes with it")
+    try:  # "Closes #n" acts only on the default branch: close it here, whatever that branch is
+        forge.issue_close(int(key))
+    except SystemExit as e:
+        reason = reason or str(e)
+    print(f"#{key}: merged into {f['base']}, issue closed")
+    git(root, "fetch", "-q", "--prune", forge.remote)
+    current = git(root, "rev-parse", "--abbrev-ref", "HEAD")[1]
+    if current != f["base"]:  # bring the local integration branch to what the forge has
+        git(root, "fetch", "-q", forge.remote, f"{f['base']}:{f['base']}")
+    print("Next:")
+    print(f"  git pull --ff-only {forge.remote} {f['base']}" if current == f["base"] else f"  git checkout {f['base']}")
+    print(f"  git branch -d {f['branch']}   (merged: the user deletes it)")
     if reason:
-        print(f"WARNING: issue #{key} not updated ({reason}): agentic feature sync {key}", file=sys.stderr)
+        print(f"WARNING: issue #{key} ({reason}): close it and agentic feature sync {key}", file=sys.stderr)
     return 0
 
 

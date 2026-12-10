@@ -286,7 +286,9 @@ def cmd_start(root, cfg, tasks, queue, args):
         branch = feature["branch"]
     text = set_meta(set_meta(read(task.path), "state", "in-progress"), "branch", branch)
     if feature:
-        text = set_meta(text, "base", feature["branch"])  # merged back there, even when stacked
+        # What the task's diff is read against: the feature branch it merges back into, even
+        # when stacked; a small feature's task works on that branch, so against its base.
+        text = set_meta(text, "base", feature["base"] if feature.get("small") else feature["branch"])
     owner = git(root, "config", "user.name")[1]
     if owner:
         text = set_meta(text, "owner", owner)

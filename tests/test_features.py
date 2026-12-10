@@ -122,16 +122,17 @@ class Features(unittest.TestCase):
         self.assertEqual(self.cli("start", tid), 0, self.out)
         branch = agentic.parse_task(self.path(f"{tid}-x.md")).meta["branch"]
         base = agentic.parse_task(self.path(f"{tid}-x.md")).meta["base"]
-        if branch != base:
-            sh(self.root, "git", "checkout", "-q", "-b", branch, base)
-        else:
+        small = not branch.startswith("feat/")  # a small feature's task works on the feature branch
+        if small:
             sh(self.root, "git", "checkout", "-q", branch)
+        else:
+            sh(self.root, "git", "checkout", "-q", "-b", branch, base)
         with open(os.path.join(self.root, f"{tid}.txt"), "w") as f:
             f.write(tid)
         sh(self.root, "git", "add", f"{tid}.txt")
         sh(self.root, "git", "commit", "-qm", tid)
         self.assertEqual(self.cli("verify", tid), 0, self.out)
-        if branch != base:
+        if not small:
             sh(self.root, "git", "checkout", "-q", base)
             sh(self.root, "git", "merge", "-q", "--no-ff", "--no-edit", branch)
         self.assertEqual(self.cli("close", tid), 0, self.out + self.err)
@@ -193,6 +194,8 @@ class Features(unittest.TestCase):
         self.task("TASK-001", "1")
         self.assertEqual(self.cli("start", "TASK-001"), 0, self.out)
         self.assertIn("git checkout feature/1-corriger-le-libelle", self.out)
+        # its diff is read against dev: against its own branch it would be empty
+        self.assertEqual(agentic.parse_task(self.path("TASK-001-x.md")).meta["base"], "dev")
         sh(self.root, "git", "checkout", "-q", "feature/1-corriger-le-libelle")
         tasks = agentic.load_tasks(self.path())
         self.assertEqual(work.task_for_branch(tasks, "feature/1-corriger-le-libelle"), "TASK-001")
@@ -235,6 +238,8 @@ class Features(unittest.TestCase):
         self.assertEqual(self.cli("feature", "merge", "1"), 0, self.out + self.err)
         self.assertEqual(self.forge()["mrs"]["1"]["state"], "merged")
         self.assertIn("mergée", self.body())
+        # closed by agentic: "Closes #1" acts only when dev is the forge's default branch
+        self.assertEqual(self.forge()["issues"]["1"]["state"], "closed")
 
     def test_a_feature_behind_dev_is_not_proposed(self):
         self.start()
@@ -301,6 +306,12 @@ class Features(unittest.TestCase):
         self.task("TASK-003", "1")  # written by hand, not synced yet
         self.cli("export")
         self.assertFalse(json.loads(self.out)["features"][0]["issue_up_to_date"])
+
+    def test_the_issue_number_of_any_gitlab_answer(self):
+        self.assertEqual(feature.Forge.number("https://git.example.org/team/app/-/work_items/7\n",
+                                              "(?:issues|work_items)"), 7)
+        self.assertEqual(feature.Forge.number("https://git.example.org/team/app/-/issues/8\n",
+                                              "(?:issues|work_items)"), 8)
 
     def test_issue_links_from_the_remote_url(self):
         self.assertEqual(feature.web_url("git@git.example.org:team/fw/board.git"), "https://git.example.org/team/fw/board")

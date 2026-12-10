@@ -4,6 +4,12 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.6.2
+Mode `features`, corrigé après un essai sur un vrai GitLab : le numéro d'une issue créée est
+lu aussi dans les adresses `work_items` ; la tâche d'une petite feature est relue contre la
+branche d'intégration (son diff n'est plus vide) ; `agentic feature merge` ferme l'issue
+lui-même et remet la branche d'intégration locale à jour.
+
 ## 0.6.1
 Mode `features` : `agentic export` donne au tableau de bord la liste des features (état,
 tâches, liens vers l'issue et la merge request, issue pas à jour). `agentic publish` ne publie
