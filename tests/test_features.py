@@ -179,7 +179,8 @@ class Features(unittest.TestCase):
         self.start()
         self.task("TASK-001", "1")
         self.task("TASK-002", "1")
-        text = open(self.path("TASK-002-x.md"), encoding="utf-8").read().replace("depends_on: []", "depends_on: [TASK-001]")
+        with open(self.path("TASK-002-x.md"), encoding="utf-8") as f:
+            text = f.read().replace("depends_on: []", "depends_on: [TASK-001]")
         with open(self.path("TASK-002-x.md"), "w", encoding="utf-8") as f:
             f.write(text)
         self.cli("start", "TASK-001")
@@ -235,8 +236,13 @@ class Features(unittest.TestCase):
         self.assertIn("TASK-001", mr["body"])
         self.assertIn("TASK-001.txt", sh(self.remote, "git", "ls-tree", "-r", "--name-only",
                                          "feature/1-ajouter-le-capteur"))
+        # the forge merges: the fake one does not touch git, so play its part on the remote
+        sh(self.root, "git", "push", "-q", "origin", "feature/1-ajouter-le-capteur:dev")
         self.assertEqual(self.cli("feature", "merge", "1"), 0, self.out + self.err)
         self.assertEqual(self.forge()["mrs"]["1"]["state"], "merged")
+        self.assertEqual(sh(self.root, "git", "rev-parse", "--abbrev-ref", "HEAD"), "dev")
+        self.assertIn("TASK-001.txt", sh(self.root, "git", "ls-files"))  # local dev caught up
+        self.assertEqual(sh(self.root, "git", "branch", "--list", "feat*"), "")  # merged branches deleted
         self.assertIn("mergée", self.body())
         # closed by agentic: "Closes #1" acts only when dev is the forge's default branch
         self.assertEqual(self.forge()["issues"]["1"]["state"], "closed")
