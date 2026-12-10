@@ -72,6 +72,12 @@ Un projet silencieux depuis longtemps est grisé, pas caché.
   condition. `state.json` porte en plus `published` : `at`, `by` (`user.name` de git), `machine`.
   Le push est un remplacement avec bail (`--force-with-lease` sur la valeur lue juste avant) ;
   la référence locale est `refs/agentic/state`, hors de la liste des branches.
+- **Mode `features` (D-038)** : rien n'est publié, les fichiers d'agents ne vont jamais sur le
+  dépôt de l'équipe ; le tableau de bord lit le clone local, et les collègues suivent les
+  issues. L'export porte `workflow` et `features` : par feature, `issue`, `title`, `branch`,
+  `state` (`open`, `finishing`, `mr`, `merged`), `small`, `interface`, `issue_url`, `mr`,
+  `mr_url`, `issue_up_to_date`, `tasks` (ids) et `done` ; chaque tâche porte `feature`.
+  Ajouts au contrat v1.
 - **Le runner** publie après chaque événement qui compte (prise, début et fin de session,
   question, réponse, merge, attente, arrêt) et une fois par minute pendant une session.
 - **Les hubs** : un fichier par hub, `hubs/<hub>.txt`, dans le dossier de config de

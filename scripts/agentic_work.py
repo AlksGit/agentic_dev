@@ -631,6 +631,8 @@ def export_state(root, cfg, tasks, queue, base=None):
     _, head = git(root, "rev-parse", "--short", "HEAD")
     import agentic_run  # late import: agentic_run imports this module
     runner = agentic_run.load_state(root)
+    import agentic_feature  # late import: agentic_feature imports agentic
+    features = agentic_feature.export(root, cfg, tasks) if core.features_mode(cfg) else []
     return {
         "version": EXPORT_VERSION,
         "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
@@ -639,6 +641,8 @@ def export_state(root, cfg, tasks, queue, base=None):
         "current_branch": current_branch(root),
         "head": head,
         "autonomy_level": cfg.get("autonomy_level", 1),
+        "workflow": cfg.get("workflow") or "direct",
+        "features": features,  # features workflow: one entry per feature, its tasks by id
         "counts": {s: sum(1 for t in tasks if t.state == s) for s in core.STATES},
         "tasks": out_tasks,
         "queue": out_queue,

@@ -76,6 +76,45 @@ def tasks_of(tasks, key):
     return sorted((t for t in tasks if t.meta.get("feature", "").strip().lstrip("#") == key), key=lambda t: t.id)
 
 
+def web_url(remote_url):
+    """https://host/path of a git remote URL (https, or ssh as git@host:path), '' when unknown."""
+    url = remote_url.strip()
+    m = re.match(r"^(?:ssh://)?git@([^:/]+)[:/](.+?)(?:\.git)?/?$", url)
+    if m:
+        return f"https://{m.group(1)}/{m.group(2)}"
+    m = re.match(r"^https?://(?:[^@/]+@)?(.+?)(?:\.git)?/?$", url)
+    return f"https://{m.group(1)}" if m else ""
+
+
+def issue_url(base, kind, n):
+    return f"{base}/issues/{n}" if kind == "github" else f"{base}/-/issues/{n}" if base else ""
+
+
+def export(root, cfg, tasks):
+    """The features for `agentic export`: what the board shows of each, issue and merge request
+    links included. Read-only: no forge call."""
+    features = load(root, cfg)
+    if not features:
+        return []
+    names = git(root, "remote")[1].split()
+    remote = cfg.get("forge_remote") or ("origin" if "origin" in names else (names[0] if names else ""))
+    url = git(root, "remote", "get-url", remote)[1] if remote else ""
+    kind = cfg.get("forge") or ("github" if "github.com" in url else "gitlab")
+    base = web_url(url)
+    queue = core.parse_queue(os.path.join(core.tasks_path(root, cfg), "QUEUE.md"))
+    out = []
+    for key, f in sorted(features.items(), key=lambda kv: int(kv[0])):
+        ts = tasks_of(tasks, key)
+        out.append({"issue": int(key), "title": f.get("title", ""), "branch": f.get("branch", ""),
+                    "state": f.get("state", ""), "small": bool(f.get("small")),
+                    "interface": bool(f.get("interface")), "issue_url": issue_url(base, kind, key),
+                    "mr": f.get("mr"), "mr_url": f.get("mr_url", ""),
+                    "issue_up_to_date": f.get("state") == "merged"
+                    or f.get("synced") == digest(render_block(f, ts, queue)),
+                    "tasks": [t.id for t in ts], "done": sum(1 for t in ts if t.state == "done")})
+    return out
+
+
 def feature_of_branch(features, branch):
     return next(((k, f) for k, f in features.items() if f.get("branch") == branch), (None, None))
 
