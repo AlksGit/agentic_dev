@@ -242,6 +242,29 @@ class Chaining(RunnerTest):
         self.assertEqual(state["TASK-001"]["status"], "merged", self.out)
         self.assertTrue(os.path.exists(os.path.join(self.root, "TASK-001.txt")))  # checkout moved forward
 
+    def test_a_task_claimed_by_a_runner_stopped_before_saving_is_taken_back(self):
+        self.task("001")
+        self.commit()
+        runner = agentic_run.Runner(self.root, agentic.load_config(self.root), ["--level", "2"], claude_cmd=FAKE)
+        with redirect_stdout(io.StringIO()):
+            runner.prepare()
+            task = runner.pick(*runner.load(runner.control))
+            self.assertTrue(runner.claim(task))
+        runner.state["tasks"].clear()  # stopped during install_command: the claim was never saved
+        runner.save()
+        state = self.run_once("--level", "2")
+        self.assertEqual(state["TASK-001"]["status"], "merged", self.out)
+        self.assertIn("reprise", self.out)
+
+    def test_a_task_started_by_hand_is_left_alone(self):
+        self.task("001")
+        self.commit()
+        with redirect_stdout(io.StringIO()):
+            agentic.main(["start", "TASK-001"])
+        self.commit("Start TASK-001")
+        state = self.run_once("--level", "2")
+        self.assertNotIn("TASK-001", state, self.out)
+
     def test_publishes_without_touching_a_checkout_on_another_branch(self):
         self.task("001")
         self.commit()
