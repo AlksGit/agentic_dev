@@ -20,6 +20,10 @@ Talk to the user in French, short. Write files only through `agentic setup`.
 5. The install command, from the lockfile or manifest: `npm ci`, `pip install -r
    requirements.txt`, `uv sync`… The runner runs it in every fresh worktree, so that tests
    find their dependencies (`--install`). Ask only when it is unclear; none needed: leave it.
+   Python: always a virtual environment in the worktree, never the system Python, whose
+   user packages can hide the version the project needs: `python -m venv .venv && python -m
+   pip install -e ".[dev]"` (or `-r requirements.txt`), and `.venv/` in `.gitignore`. Every
+   check and session puts `.venv` first on the PATH, so the check stays `python -m pytest`.
 
 ## 2. Ask (AskUserQuestion, at most 4 questions per call: three rounds)
 

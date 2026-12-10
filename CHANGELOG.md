@@ -4,6 +4,12 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.5.1
+Les vérifications, les commandes d'installation et les sessions du runner tournent en priorité
+basse : le poste reste réactif. Un `.venv` à la racine du projet ou du worktree passe en tête du
+PATH de ces commandes ; `/agentic:init` le propose pour tout projet Python.
+`hardware-bench` : les sorties enregistrées sont `-text` dans `.gitattributes`.
+
 ## 0.5.0
 `/agentic:init` met à jour un projet déjà installé : il ne pose que les questions nouvelles
 (skills de domaine, design, hub, noms privés) et garde le reste. `/agentic:migrate` active les
