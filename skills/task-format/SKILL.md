@@ -66,7 +66,8 @@ The integration branch, and `main`, change only by merge request on the forge (G
 - **Small**: one task, worked on the feature branch itself. **Big**: several tasks, each on
   its own branch from the feature branch, merged back into it.
 - Every task names its feature in its front matter: `feature: <issue number>`. `agentic start`
-  writes `base:`, the branch the task merges into.
+  writes `base:`, the branch its diff is read against: the feature branch it merges into, or
+  for a small feature the integration branch (its task has nothing to merge).
 - Task files, the queue, the registry `features.json` and the decisions log stay local
   (git-ignored, under `.claude/`): never commit them. The issue is what colleagues see.
 - The issue's tracking block lists every task and its state. Mandatory: `agentic start`,

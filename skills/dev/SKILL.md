@@ -98,8 +98,9 @@ When `.claude/agentic.json` has `workflow: features` (rules in `task-format`):
   file" step above.
 - `agentic start` prints only the checkout: a task branch from the feature branch, or, for a
   small feature, the feature branch itself.
-- `<integration>` above means the task's `base:` (its feature branch), in the self-review diff,
-  for the reviewer and for the merge. A small feature has nothing to merge: close it.
+- `<integration>` above means the task's `base:`, in the self-review diff, for the reviewer
+  and for the merge: its feature branch. A small feature's task works on the feature branch
+  (`base:` is then the integration branch, for the diff only): nothing to merge, close it.
 - After the merge into the feature branch, push it (`git push <remote> <feature branch>`):
   allowed without asking. Never commit, merge or push on the integration branch or `main`.
 - The last task of a feature closed: tell the user, and on their go deliver it:
