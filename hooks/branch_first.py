@@ -1,4 +1,5 @@
-"""PreToolUse hook on Edit/Write: no edit on the integration branch, except task files.
+"""PreToolUse hook on Edit/Write: no edit on the integration branch, except task files,
+the decisions log and the design documents.
 
 Only active in a project initialised with .claude/agentic.json. Paths outside the
 repository (notes, scratch files) are not concerned.
@@ -34,6 +35,8 @@ def decide(file_path, root, branch, cfg):
     allowed = [cfg.get("tasks_dir", "tasks")]
     if cfg.get("decisions_log"):
         allowed.append(cfg["decisions_log"])
+    if cfg.get("design_dir"):
+        allowed.append(cfg["design_dir"])
     for rel in allowed:
         base = norm(os.path.join(root, rel))
         if target == base or target.startswith(base + os.sep):

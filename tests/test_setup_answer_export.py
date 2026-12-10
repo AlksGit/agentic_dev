@@ -125,6 +125,29 @@ class Setup(Base):
         finally:
             os.environ.pop("AGENTIC_CONFIG_DIR", None)
 
+    def test_an_installed_project_gets_new_settings_and_keeps_its_own(self):
+        os.makedirs(os.path.join(self.root, ".claude"))
+        old = {"integration_branch": "main", "tasks_dir": "work", "decisions_log": "d.md",
+               "check_command": "make test", "autonomy_level": 2}
+        with open(os.path.join(self.root, ".claude", "agentic.json"), "w", encoding="utf-8") as f:
+            json.dump(old, f)
+        code, out = self.cli("setup", "--skills", "pcb-kicad", "--private-names", "Acme, Widget")
+        self.assertEqual(code, 0, out)
+        cfg = json.loads(self.read(".claude/agentic.json"))
+        self.assertEqual((cfg["integration_branch"], cfg["tasks_dir"], cfg["check_command"],
+                          cfg["autonomy_level"]), ("main", "work", "make test", 2))
+        self.assertEqual(cfg["domain_skills"], ["pcb-kicad"])
+        self.assertEqual(cfg["private_names"], ["Acme", "Widget"])
+        self.assertIn("design_dir", cfg)
+        self.assertIn("update (", out)
+        self.assertIn("+design_dir", out)
+
+    def test_an_up_to_date_project_has_nothing_to_do(self):
+        self.cli(*self.ARGS)
+        code, out = self.cli("setup")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("agentic.json", out)
+
     def test_design_dir_is_set(self):
         self.cli(*self.ARGS, "--design", "docs/design")
         self.assertEqual(json.loads(self.read(".claude/agentic.json"))["design_dir"], "docs/design")

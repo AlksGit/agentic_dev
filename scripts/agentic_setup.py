@@ -4,8 +4,11 @@
                 [--decisions-log docs/decisions.md] [--build "..."] [--install "npm ci"] [--level 1]
                 [--preview "cmd that renders what the user looks at"] [--preview-open FILE|URL] [--shared-remote NAME]
                 [--state-remote NAME] [--issues github] [--issue-trusted login,login]
-                [--skills django-web,embedded-stm32] [--design docs/design] [--hub pro|perso] [--ci github|gitlab|none] [--dry-run] [--marketplace|--no-marketplace]
+                [--skills django-web,embedded-stm32] [--design docs/design] [--hub pro|perso]
+                [--private-names "Client,Product"] [--ci github|gitlab|none] [--dry-run] [--marketplace|--no-marketplace]
 
+Already set up: --integration and --check are not needed; the config gets the settings a
+newer version added (with their defaults) and the options given, and keeps everything else.
 Never overwrites: existing files are kept, settings.json is merged (deny rules and
 marketplace added), CLAUDE.md gets one line appended if it does not mention agentic yet.
 Prints every file it creates or changes. The marketplace entry is added only when the
@@ -65,32 +68,51 @@ def merge_settings(current, template, marketplace=True):
     return out
 
 
+def as_names(value):
+    return [v.strip() for v in value.split(",") if v.strip()]
+
+
+# option -> (config key, conversion). Only the options given are applied to an existing config.
+OPTIONS = {"--integration": ("integration_branch", str), "--tasks-dir": ("tasks_dir", lambda v: v.strip("/")),
+           "--decisions-log": ("decisions_log", str), "--check": ("check_command", str),
+           "--build": ("build_command", str), "--install": ("install_command", str),
+           "--preview": ("preview_command", str), "--preview-open": ("preview_open", str),
+           "--shared-remote": ("shared_remote", str), "--state-remote": ("state_remote", str),
+           "--skills": ("domain_skills", as_names), "--design": ("design_dir", str),
+           "--issues": ("issue_host", str), "--issue-trusted": ("issue_trusted", as_names),
+           "--private-names": ("private_names", as_names), "--level": ("autonomy_level", int)}
+
+
+def given(args):
+    return {key: conv(opt(args, flag)) for flag, (key, conv) in OPTIONS.items() if opt(args, flag) is not None}
+
+
 def plan(root, args):
     """Return a list of (relative path, action, writer) without touching the disk."""
-    integration = opt(args, "--integration")
-    check = opt(args, "--check")
-    if not integration or not check:
-        raise SystemExit("agentic setup: --integration and --check are required")
-    tasks = opt(args, "--tasks-dir", "tasks").strip("/")
-    log = opt(args, "--decisions-log", "docs/decisions.md")
-    ci = opt(args, "--ci", "none")
-    actions = []
-
     cfg_path = os.path.join(root, ".claude", "agentic.json")
-    if not os.path.exists(cfg_path):
-        cfg = load_json(os.path.join(TEMPLATES, "agentic.json"))
-        cfg.update({"integration_branch": integration, "tasks_dir": tasks, "decisions_log": log,
-                    "check_command": check, "build_command": opt(args, "--build", ""),
-                    "install_command": opt(args, "--install", ""),
-                    "preview_command": opt(args, "--preview", ""), "preview_open": opt(args, "--preview-open", ""),
-                    "shared_remote": opt(args, "--shared-remote", ""),
-                    "state_remote": opt(args, "--state-remote", ""),
-                    "domain_skills": [s.strip() for s in opt(args, "--skills", "").split(",") if s.strip()],
-                    "design_dir": opt(args, "--design", ""),
-                    "issue_host": opt(args, "--issues", ""),
-                    "issue_trusted": [t.strip() for t in opt(args, "--issue-trusted", "").split(",") if t.strip()],
-                    "autonomy_level": int(opt(args, "--level", "1"))})
+    template_cfg = load_json(os.path.join(TEMPLATES, "agentic.json"))
+    actions = []
+    if os.path.exists(cfg_path):
+        # Already set up: add the settings a newer version brought, apply what was asked, keep the rest.
+        current = load_json(cfg_path)
+        merged = {**{k: v for k, v in template_cfg.items() if k not in current}, **current, **given(args)}
+        if merged != current:
+            added = sorted(set(merged) - set(current))
+            changed = sorted(k for k in current if merged[k] != current[k])
+            what = ", ".join([f"+{k}" for k in added] + [f"~{k}" for k in changed])
+            actions.append((".claude/agentic.json", f"update ({what})", lambda p, c=merged: dump_json(p, c)))
+        cfg = merged
+    else:
+        if not opt(args, "--integration") or not opt(args, "--check"):
+            raise SystemExit("agentic setup: --integration and --check are required")
+        cfg = {**template_cfg, "tasks_dir": "tasks", "decisions_log": "docs/decisions.md",
+               "build_command": "", "install_command": "", "preview_command": "", "preview_open": "",
+               "shared_remote": "", "state_remote": "", "domain_skills": [], "design_dir": "",
+               "issue_host": "", "issue_trusted": [], "autonomy_level": 1, **given(args)}
         actions.append((".claude/agentic.json", "create", lambda p, c=cfg: dump_json(p, c)))
+    integration, check = cfg["integration_branch"], cfg["check_command"]
+    tasks, log = cfg["tasks_dir"], cfg["decisions_log"]
+    ci = opt(args, "--ci", "none")
 
     set_path = os.path.join(root, ".claude", "settings.json")
     template = load_json(os.path.join(TEMPLATES, "settings.json"))

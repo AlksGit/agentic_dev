@@ -4,6 +4,13 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.5.0
+`/agentic:init` met à jour un projet déjà installé : il ne pose que les questions nouvelles
+(skills de domaine, design, hub, noms privés) et garde le reste. `/agentic:migrate` active les
+skills de domaine, reprend les documents de design, les tâches sans code et en cours, la liste
+de noms interdits, et traite un ancien système à plusieurs dépôts dépôt par dépôt.
+Le hook branch-first laisse écrire les documents de design (`design_dir`) sur la branche d'intégration.
+
 ## 0.4.1
 `/agentic:init` demande le hub du dashboard (`pro` ou `perso`) et y inscrit le projet ;
 `gh` est trouvé même absent du PATH ; plus de « redémarre VS Code » pour la commande agentic.

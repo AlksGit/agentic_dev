@@ -10,8 +10,7 @@ Talk to the user in French, short. Write files only through `agentic setup`.
 
 ## 1. Look before asking
 
-1. `.claude/agentic.json` exists: the project is already set up. Run `agentic setup --dry-run
-   --integration x --check x` to show what is missing, and stop unless something is.
+1. `.claude/agentic.json` exists: the project is already set up; go to « Already set up ».
 2. An older agent system (`.claude/commands/agents/`, a backlog file, a reviewer-feedback
    file): stop and give `/agentic:migrate`, which installs while keeping its rules and tasks.
 3. Collect facts, without asking: `git status`, branches, `git remote -v` (GitHub or GitLab),
@@ -22,7 +21,11 @@ Talk to the user in French, short. Write files only through `agentic setup`.
    requirements.txt`, `uv sync`… The runner runs it in every fresh worktree, so that tests
    find their dependencies (`--install`). Ask only when it is unclear; none needed: leave it.
 
-## 2. Ask, in one round (AskUserQuestion)
+## 2. Ask (AskUserQuestion, at most 4 questions per call: three rounds)
+
+Round 1: domain skills, integration branch, check command, autonomy level.
+Round 2: CI, design documents, dashboard (remote and hub), names to keep private.
+Round 3, only when relevant: several people (shared remote), issues, preview.
 
 - Domain skills: the plugin's skills whose description starts with « Domain knowledge » (list
   `${CLAUDE_PLUGIN_ROOT}/skills/`). Propose those whose stack you found (multiSelect,
@@ -50,6 +53,9 @@ Talk to the user in French, short. Write files only through `agentic setup`.
   belongs to, `pro` or `perso` (`--hub <name>`): setup adds it to that hub's list, so it is on
   the dashboard at once. No remote: none.
 
+- Names that must never leave the project (a client, a product, a codename): lessons sent
+  to the plugin are refused when they contain one (`--private-names "A,B"`). None: skip.
+
 When the project produces something to look at (a page, an app, a plot), a second short round:
 the preview command, which renders it without a human (`--preview`), and the file or URL to
 open (`--preview-open`). `/agentic:decide` shows every delivery waiting for a validation
@@ -61,7 +67,7 @@ through it, on one page. No such output yet: leave both empty; the PM sets them 
 2. Integration branch missing: create it from the current branch.
 3. Run, on the integration branch:
    `agentic setup --integration <b> --check "<cmd>" --install "<cmd>" --ci <github|gitlab|none> --level <n>`
-   plus `--preview "<cmd>" --preview-open <file>` and `--shared-remote <name>`, `--state-remote <name>`, `--issues github --issue-trusted <logins>`, `--skills <names>`, `--design <dir>`, `--hub <pro|perso>` when answered. Several views (a normal and
+   plus `--preview "<cmd>" --preview-open <file>` and `--shared-remote <name>`, `--state-remote <name>`, `--issues github --issue-trusted <logins>`, `--skills <names>`, `--design <dir>`, `--hub <pro|perso>`, `--private-names "<a,b>"` when answered. Several views (a normal and
    a large data set): afterwards, make `preview_open` a list in `.claude/agentic.json`.
    Show its output. It never overwrites; a line saying a file exists is for the user to see.
 4. `agentic index`.
@@ -78,6 +84,19 @@ through it, on one page. No such output yet: leave both empty; the PM sets them 
    the user the two commands that install it for good from where it is loaded now
    (`${CLAUDE_PLUGIN_ROOT}`): `claude plugin marketplace add <that folder>`, then
    `claude plugin install agentic@agentic`. A local folder is loaded in place: no copy to update.
+
+## Already set up
+
+A newer plugin brings settings the project does not have yet. Never reinstall.
+1. `agentic setup --dry-run`: an `update (+key, …)` line lists the settings it would add,
+   with their defaults.
+2. Ask only about what is unset or new: empty `domain_skills` (propose from the stack), no
+   `design_dir`, empty `private_names`; `state_remote` set but the project absent from
+   `agentic board list --hub pro` and `--hub perso`: which hub. Nothing to ask: say the project
+   is up to date and stop.
+3. `agentic setup` with only the options answered (`--skills`, `--design`, `--hub`,
+   `--private-names`…): it keeps every other setting. Show its output, then commit
+   `.claude/agentic.json` alone: "Update the agentic settings".
 
 ## End
 
