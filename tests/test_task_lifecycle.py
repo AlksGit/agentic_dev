@@ -232,6 +232,12 @@ class BranchFirst(unittest.TestCase):
         self.assertEqual(self.reason("tasks/TASK-001-x.md"), "")
         self.assertEqual(self.reason("docs/decisions.md"), "")
 
+    def test_allows_design_dir_when_set(self):
+        cfg = dict(self.cfg, design_dir="docs/design")
+        path = os.path.join(self.root, "docs/design/protocol.md")
+        self.assertEqual(branch_first.decide(path, self.root, "dev", cfg), "")
+        self.assertIn("Branch first", self.reason("docs/design/protocol.md"))
+
     def test_allows_on_task_branch(self):
         self.assertEqual(self.reason("src/a.py", branch="feat/task-001-x"), "")
 

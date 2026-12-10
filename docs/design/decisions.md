@@ -3,6 +3,17 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-036 · Un projet agentic par dépôt de code, même quand l'ancien système en couvrait plusieurs — acceptée
+- **Contexte** : les anciens systèmes réunissaient plusieurs dépôts (firmware, appli, matériel)
+  autour d'un dépôt partagé pour le backlog, le design et les décisions.
+- **Alternatives** : un dépôt central de tâches pour tous les dépôts de code (runner, worktrees
+  et branches à revoir pour plusieurs dépôts).
+- **Justification** : chaque dépôt garde ses tâches ; un collègue qui reprend un dépôt y trouve
+  tout son travail. Le dashboard multi-projets recompose la vue d'ensemble. Le dépôt partagé
+  garde le design et les décisions communs, et peut devenir un projet agentic pour le travail
+  sans code. Une tâche qui touche deux dépôts devient une tâche dans chacun, liées.
+- **Réversibilité** : moyenne.
+
 ## D-035 · Documents de design optionnels, vérifiés contre le code — acceptée
 - **Contexte** : les anciens systèmes avaient des documents de design ; ils servaient sur les
   projets à plusieurs composants, ne servaient pas sur les démos, et des documents périmés ont
