@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -88,7 +88,7 @@ class Setup(Base):
         self.assertIn("/agentic:help", self.read("CLAUDE.md"))
         self.assertIn("# File de décisions", self.read("tasks/QUEUE.md"))
         ci = self.read(".github/workflows/agentic-check.yml")
-        self.assertIn("run: pytest -q", ci)
+        self.assertIn('run: "pytest -q"', ci)
         self.assertIn("branches: [dev]", ci)
         self.assertEqual((cfg["issue_host"], cfg["issue_trusted"]), ("", []))
 
@@ -147,6 +147,37 @@ class Setup(Base):
         code, out = self.cli("setup")
         self.assertEqual(code, 0, out)
         self.assertNotIn("agentic.json", out)
+
+    def test_a_venv_install_ignores_the_venv(self):
+        code, out = self.cli(*self.ARGS, "--install", "python -m venv .venv && python -m pip install -e .")
+        self.assertEqual(code, 0, out)
+        self.assertIn(".venv/", self.read(".gitignore"))
+        code, out = self.cli("setup")
+        self.assertNotIn(".gitignore", out)
+
+    def test_an_ignored_claude_folder_is_reported(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        with open(os.path.join(self.root, ".gitignore"), "w") as f:
+            f.write(".claude/\n")
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code, out = self.cli(*self.ARGS)
+        self.assertEqual(code, 0, out)
+        self.assertIn("git ignores .claude/agentic.json", err.getvalue())
+
+    def test_new_sub_settings_reach_an_installed_project(self):
+        os.makedirs(os.path.join(self.root, ".claude"))
+        with open(os.path.join(self.root, ".claude", "agentic.json"), "w", encoding="utf-8") as f:
+            json.dump({"integration_branch": "dev", "check_command": "x", "runner_budget": {"max_usd": 9}}, f)
+        self.cli("setup")
+        budget = json.loads(self.read(".claude/agentic.json"))["runner_budget"]
+        self.assertEqual(budget["max_usd"], 9)
+        self.assertIn("task_max_usd", budget)
+
+    def test_ci_check_is_quoted(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        self.cli("setup", "--integration", "dev", "--check", "echo a: b", "--ci", "github", "--marketplace")
+        self.assertIn('run: "echo a: b"', self.read(".github/workflows/agentic-check.yml"))
 
     def test_design_dir_is_set(self):
         self.cli(*self.ARGS, "--design", "docs/design")

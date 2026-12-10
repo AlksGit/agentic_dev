@@ -270,7 +270,8 @@ def cmd_start(root, cfg, tasks, queue, args):
     print(f'  git commit -m "Start {task.id}"')
     if remote:
         print(f"  git push {remote} {integration(cfg)}   (shared project: this push is the claim; rejected means")
-        print(f"     someone published first: git reset --hard {remote}/{integration(cfg)}, then agentic start again)")
+        print(f"     someone published first: git fetch {remote}, then git merge {remote}/{integration(cfg)},")
+        print(f"     then agentic start again)")
     print(f"  git checkout -b {branch} {base}")
     return 0
 

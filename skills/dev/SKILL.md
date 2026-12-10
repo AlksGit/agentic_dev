@@ -66,7 +66,8 @@ Talk to the user in French, short; code, comments, identifiers and commits in En
 
 1. `agentic state <id> review` (refused unless the verification is green on the current
    code), commit the task file.
-2. Launch the `reviewer` subagent with: the task id and the branch. It reads the integration
+2. Launch the `agentic:reviewer` subagent, by that full name (a project's own `reviewer`
+   agent is not it), with: the task id and the branch. It reads the integration
    branch from `.claude/agentic.json` itself: a name retyped in the prompt was once wrong.
 3. Append its verdict verbatim to a `## Revue` section of the task file, as `### Revue <n> —
    acceptée|refusée`, and commit.

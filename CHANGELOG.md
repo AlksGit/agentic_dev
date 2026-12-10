@@ -4,6 +4,25 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.5.2
+Relecture d'init et de migrate face à de vrais projets multi-dépôts.
+- `/agentic:migrate` : lit init par son chemin (plus de boucle), part d'un arbre propre, un
+  dépôt à la fois et une seule fois par dépôt ; inventorie aussi les prompts non versionnés,
+  les `CLAUDE.md` hors dépôt, la mémoire de Claude, les hooks, les worktrees externes et les
+  noms de remotes ; garde les numéros `TASK-NNN`, traduit les dépendances, renomme les
+  branches en cours ; un interdit vérifiable devient une vérification ; les items du
+  dépôt partagé y restent par défaut comme référence (les déplacer seulement sur demande).
+- `/agentic:init` : refuse un dossier qui n'est pas le dépôt, demande la commande de build,
+  essaie le check avant de le proposer ; en mise à jour, applique tout ce que setup propose et
+  commite tout ce qu'il a écrit.
+- `agentic check` n'exige ni critères ni hors-périmètre d'une tâche `backlog`.
+- La commande agentic et le hook git prennent le dépôt où l'on est, avant le dossier ouvert.
+- `agentic setup` : signale une config ou un `.claude/` ignorés par git, ajoute `.venv/` au
+  `.gitignore`, complète les sous-réglages, cite la commande dans le YAML de la CI.
+- Le dev lance `agentic:reviewer` par son nom complet.
+- Le runner n'est plus bloqué par un `INDEX.md` régénéré et non commité dans ton dossier : il
+  le remet à sa version commitée (il est généré) et avance ta branche.
+
 ## 0.5.1
 Les vérifications, les commandes d'installation et les sessions du runner tournent en priorité
 basse : le poste reste réactif. Un `.venv` à la racine du projet ou du worktree passe en tête du

@@ -94,8 +94,14 @@ def plan(root, args):
     actions = []
     if os.path.exists(cfg_path):
         # Already set up: add the settings a newer version brought, apply what was asked, keep the rest.
-        current = load_json(cfg_path)
+        try:
+            current = load_json(cfg_path)
+        except ValueError as e:
+            raise SystemExit(f"agentic setup: .claude/agentic.json is not valid JSON ({e}). Fix it by hand first.")
         merged = {**{k: v for k, v in template_cfg.items() if k not in current}, **current, **given(args)}
+        for k, v in template_cfg.items():  # a new sub-setting (runner_budget...) reaches old projects too
+            if isinstance(v, dict) and isinstance(merged.get(k), dict):
+                merged[k] = {**v, **merged[k]}
         if merged != current:
             added = sorted(set(merged) - set(current))
             changed = sorted(k for k in current if merged[k] != current[k])
@@ -131,10 +137,17 @@ def plan(root, args):
         if not os.path.exists(os.path.join(root, rel)):
             actions.append((rel, "create", lambda p, c=content: write_text(p, c)))
 
+    ignore = os.path.join(root, ".gitignore")
+    if ".venv" in (cfg.get("install_command") or ""):
+        text = open(ignore, encoding="utf-8").read() if os.path.exists(ignore) else ""
+        if not any(l.strip().strip("/") == ".venv" for l in text.splitlines()):
+            new = (text.rstrip("\n") + "\n" if text else "") + ".venv/\n"
+            actions.append((".gitignore", "append" if text else "create", lambda p, c=new: write_text(p, c)))
+
     claude_md = os.path.join(root, "CLAUDE.md")
     line = CLAUDE_LINE.format(tasks=tasks)
     existing = open(claude_md, encoding="utf-8").read() if os.path.exists(claude_md) else ""
-    if "agentic" not in existing:
+    if ".claude/agentic.json" not in existing:
         new = (existing.rstrip("\n") + "\n\n" if existing else "# CLAUDE.md\n\n") + line + "\n"
         actions.append(("CLAUDE.md", "append" if existing else "create",
                         lambda p, c=new: write_text(p, c)))
@@ -146,11 +159,30 @@ def plan(root, args):
         path = os.path.join(root, rel)
         if not os.path.exists(path):
             text = open(os.path.join(TEMPLATES, src), encoding="utf-8").read()
-            text = text.replace("{{CHECK}}", check).replace("{{BRANCH}}", integration)
+            text = text.replace("{{CHECK}}", json.dumps(check)).replace("{{BRANCH}}", integration)
             actions.append((rel, "create", lambda p, c=text: write_text(p, c)))
         elif "agentic-check" not in open(path, encoding="utf-8").read():
             actions.append((rel, "exists: add the check by hand", None))
     return actions
+
+
+def load_cfg_tasks(root, args):
+    path = os.path.join(root, ".claude", "agentic.json")
+    try:
+        return load_json(path).get("tasks_dir", "tasks").strip("/")
+    except (OSError, ValueError):
+        return (opt(args, "--tasks-dir", "tasks") or "tasks").strip("/")
+
+
+def ignored_paths(root, rels):
+    """The paths among rels that git would ignore (an old system often ignored all of .claude/)."""
+    import subprocess
+    try:
+        out = subprocess.run(["git", "check-ignore", "--no-index", *rels], cwd=root,
+                             capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [l.strip() for l in out.stdout.splitlines() if l.strip()]
 
 
 def main(root, args):
@@ -166,6 +198,13 @@ def main(root, args):
             path = os.path.join(root, rel)
             os.makedirs(os.path.dirname(path) or root, exist_ok=True)
             writer(path)
+    ignored = ignored_paths(root, [".claude/agentic.json", ".claude/settings.json",
+                                   load_cfg_tasks(root, args) + "/QUEUE.md"])
+    if ignored:
+        print("WARNING: git ignores " + ", ".join(ignored) + ": they would never be committed, and "
+              "worktrees and colleagues would not have them. Make .gitignore keep them, e.g. replace "
+              "'.claude/' by '.claude/*' then '!.claude/agentic.json' and '!.claude/settings.json'.",
+              file=sys.stderr)
     hub = opt(args, "--hub", "")
     if hub and "--dry-run" not in args:
         import agentic_board

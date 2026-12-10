@@ -25,7 +25,11 @@ def main():
     task_id = work.task_id_of_branch(work.current_branch(root))
     if not task_id:
         return 0
-    cfg = core.load_config(root)
+    try:
+        cfg = core.load_config(root)
+    except SystemExit as exc:  # a broken config is reported, it never stops the session
+        print(f"agentic: {exc}", file=sys.stderr)
+        return 0
     tasks_dir = os.path.join(root, cfg.get("tasks_dir", "tasks"))
     tasks = core.load_tasks(tasks_dir)
     task = next((t for t in tasks if t.id == task_id), None)

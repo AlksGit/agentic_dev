@@ -185,6 +185,9 @@ def main():
     project = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
     if not any(os.path.exists(os.path.join(d, ".claude", "agentic.json")) for d in (project, toplevel(cwd)) if d):
         return 0
+    here = toplevel(cwd)
+    if here and os.path.exists(os.path.join(here, ".claude", "agentic.json")):
+        project = here  # a repository inside the folder Claude was opened in: its own settings
     decision, reason = evaluate(command, current_branch(cwd), integration_branches(project))
     if decision == DENY:
         print(f"agentic guard_git: {reason}", file=sys.stderr)
