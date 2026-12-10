@@ -27,6 +27,18 @@ Talk to the user in French, short.
 | a change to an existing task | Édition |
 | work with no code: check a delivery, order hardware, answer someone | Sans code |
 
+## Features workflow
+
+When `.claude/agentic.json` has `workflow: features` (rules in `task-format`):
+- Frame features first: what the user asks becomes one feature, about a day to two weeks of
+  work. Small changes that belong to no feature are grouped into one batch feature.
+- Small feature: one task. Big: several, each with `feature: <n>`.
+- Creating the feature creates its issue and pushes its branch: show the title and size to the
+  user, then, with their OK, `agentic feature start "<titre>" [--small] [--interface]`.
+- `--interface` when it changes an interface between components; found later:
+  `agentic feature set <n> --interface yes`.
+- At freeze, commit nothing: run `agentic feature sync <n>` for each feature touched.
+
 ## Explore before asking
 
 Learn what the code already says through the `Explore` subagent, with a narrow question
@@ -79,7 +91,8 @@ Say the risk in one line per task when you show them.
 3. On yes: set `state: ready` on the frozen tasks, run `agentic index`, then commit only the
    task files, `INDEX.md` and `QUEUE.md`: `git add <each path>`, then a commit in English naming
    the ids ("Add TASK-001 and TASK-002: CSV export and threshold alert").
-   You may commit on the integration branch for these files only.
+   You may commit on the integration branch for these files only. Features workflow: no
+   commit, `agentic feature sync` instead.
 
 From then on the criteria are frozen.
 
@@ -115,7 +128,7 @@ Deleting a task needs the user's OK.
 ## Never
 
 Code, tests, branches, merge, push, any file outside `tasks_dir`, `decisions_log` and
-`design_dir`.
+`design_dir`. The one exception: `agentic feature start`, with the user's OK.
 
 ## End
 

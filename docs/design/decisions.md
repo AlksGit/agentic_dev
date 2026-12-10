@@ -3,6 +3,28 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-038 · Un mode « features » : la branche d'intégration ne bouge que par merge request — acceptée
+- **Contexte** : des équipes protègent leur branche d'intégration et `main`. Aucun commit
+  direct n'y est admis : on y entre par une merge request par feature, d'une journée à deux
+  semaines de travail, liée à une issue. Les fichiers d'agents (`.claude/`, `CLAUDE.md`) ne
+  sont pas versionnés, et un collègue doit pouvoir reprendre une feature sans agentic.
+- **Alternatives** : une tâche agentic = une issue = une merge request (bien trop de merge
+  requests, et des features trop petites) ; une branche d'epic qui devient l'intégration
+  configurée (une seule feature à la fois) ; les tâches versionnées puis retirées avant la
+  merge request (fragile).
+- **Justification** : une feature = une issue + une branche depuis l'intégration. Une petite
+  feature est le travail d'une tâche, sur la branche de feature ; une grosse sert de base à
+  plusieurs tâches, comme l'intégration aujourd'hui, et plusieurs features avancent en
+  parallèle. Les tâches, la file et le registre des features restent locaux, dans
+  `.claude/` ; les worktrees les lisent dans le checkout principal. L'issue porte un bloc de
+  suivi, réécrit à chaque changement d'état, obligatoire : `agentic check` échoue tant
+  qu'une issue est en retard. La livraison vérifie depuis un checkout propre, ouvre la merge
+  request, et ne la merge qu'avec l'accord de l'utilisateur, jamais quand la feature change
+  une interface entre composants. Les hooks refusent commit, merge et push sur l'intégration
+  et `main`. Le mode direct reste le défaut.
+- **Réversibilité** : moyenne (un réglage par projet ; les tâches locales se versionnent à
+  nouveau en les déplaçant).
+
 ## D-037 · Vérifications et sessions en priorité basse, `.venv` du projet en tête du PATH — acceptée
 - **Contexte** : le runner, ses sessions et les suites de tests saturaient le processeur du
   poste ; un projet Python vérifié avec le Python du système voyait les paquets d'autres

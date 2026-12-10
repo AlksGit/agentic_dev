@@ -4,6 +4,14 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.6.0
+Mode `features` (`agentic setup --workflow features`) pour les équipes dont la branche
+d'intégration ne bouge que par merge request : une issue et une branche par feature, les
+tâches en partent ou y travaillent directement, et le suivi des tâches s'écrit dans l'issue.
+`agentic feature start|finish|mr|merge` mène la feature jusqu'à sa merge request. Les tâches
+et la file restent locales ; les hooks refusent commit, merge et push sur l'intégration et
+`main`. Pas encore pour `agentic run`.
+
 ## 0.5.2
 Relecture d'init et de migrate face à de vrais projets multi-dépôts.
 - `/agentic:migrate` : lit init par son chemin (plus de boucle), part d'un arbre propre, un

@@ -1,5 +1,6 @@
 {
   "integration_branch": "dev",
+  "workflow": "direct",
   "tasks_dir": "tasks",
   "decisions_log": "docs/decisions.md",
   "check_command": "pytest -q",
@@ -19,5 +20,8 @@
   "issue_host": "",
   "issue_trusted": [],
   "issue_poll": 300,
-  "private_names": []
+  "private_names": [],
+  "forge": "",
+  "forge_remote": "",
+  "feature_branch": "feature/{issue}-{slug}"
 }

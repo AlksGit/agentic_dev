@@ -11,7 +11,8 @@ You review one task you did not write. You receive: the task id and its branch. 
 ## Steps
 
 1. Read `.claude/agentic.json`: `<integration>` is its `integration_branch`, whatever the
-   prompt says (a branch named there that does not exist is the caller's slip). Then the task file in `<tasks_dir>`: Contexte, criteria,
+   prompt says (a branch named there that does not exist is the caller's slip); a task whose
+   front matter has `base:` (features workflow) is diffed against that branch instead. Then the task file in `<tasks_dir>`: Contexte, criteria,
    Hors périmètre, Livré (its Vérification block). Load each skill of `domain_skills`
    (Skill tool, `agentic:<name>`): every item of its « Refus automatique » list found in the
    diff is a finding that refuses.

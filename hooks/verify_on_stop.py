@@ -1,6 +1,7 @@
 """Stop hook: a task in review must have a green verification of the code as it stands.
 
-Only acts on a task branch (feat|fix/task-NNN-...) whose task is in state 'review'.
+Only acts on a task's branch (feat|fix/task-NNN-..., or the branch of a small feature) whose
+task is in state 'review'.
 While the task is in-progress the developer may stop freely, to talk to the user.
 Exit 2 with the failure on stderr makes Claude continue and fix it.
 """
@@ -20,18 +21,18 @@ def main():
     payload = json.load(sys.stdin)
     cwd = payload.get("cwd") or os.getcwd()
     _, root = work.git(cwd, "rev-parse", "--show-toplevel")
-    if not root or not os.path.exists(os.path.join(root, ".claude", "agentic.json")):
-        return 0
-    task_id = work.task_id_of_branch(work.current_branch(root))
-    if not task_id:
+    if not root or not core.has_config(core.home(root)):
         return 0
     try:
         cfg = core.load_config(root)
     except SystemExit as exc:  # a broken config is reported, it never stops the session
         print(f"agentic: {exc}", file=sys.stderr)
         return 0
-    tasks_dir = os.path.join(root, cfg.get("tasks_dir", "tasks"))
+    tasks_dir = core.tasks_path(root, cfg)
     tasks = core.load_tasks(tasks_dir)
+    task_id = work.task_for_branch(tasks, work.current_branch(root))
+    if not task_id:
+        return 0
     task = next((t for t in tasks if t.id == task_id), None)
     if task is None or task.state != "review":
         return 0

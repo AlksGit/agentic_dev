@@ -19,6 +19,7 @@ Answer in French. Show this table, then the "Maintenant" line.
 | tirer la leçon d'une tâche finie | `/agentic:retro` |
 | envoyer une leçon générique au dépôt du système | `/agentic:lesson` |
 | revoir cette liste | `/agentic:help` |
+| (mode features) livrer une feature finie par merge request | `/agentic:dev` puis « livre la feature <n> » |
 
 Pour enchaîner les tâches prêtes sans toi, dans un second terminal : `agentic run`. It stops
 when only the user can unblock the work and says which questions wait. Run
@@ -33,7 +34,10 @@ Rappelle aussi : pas besoin de retenir les commandes. Décrire ce qu'on veut suf
 If `.claude/agentic.json` exists, read `tasks_dir` from it, then look at that folder:
 - unanswered entries in `QUEUE.md` → suggest `/agentic:decide` and say how many;
 - a task `in-progress` on the current branch → `/agentic:dev <id>`;
-- several tasks `ready` → the runner (`agentic run --how`); one → `/agentic:dev <id>`;
+- several tasks `ready` → the runner (`agentic run --how`); one → `/agentic:dev <id>`. With
+  `workflow: features` the runner does not run yet: always `/agentic:dev <id>`;
+- `workflow: features` and a feature whose tasks are all done (`agentic feature list`) →
+  `/agentic:dev`, to deliver it;
 - otherwise → `/agentic:pm`.
 
 If the file does not exist → `/agentic:init`.

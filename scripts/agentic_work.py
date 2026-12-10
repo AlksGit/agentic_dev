@@ -33,6 +33,15 @@ def task_id_of_branch(branch):
     return m.group(2).upper() if m else ""
 
 
+def task_for_branch(tasks, branch):
+    """The task worked on a branch: its id is in a task branch's name; a small feature's one
+    task works on the feature branch itself, named in its file."""
+    tid = task_id_of_branch(branch)
+    if tid or not branch:
+        return tid
+    return next((t.id for t in tasks if t.meta.get("branch") == branch and t.state != "done"), "")
+
+
 def integration(cfg):
     value = cfg.get("integration_branch") or "main"
     return value if isinstance(value, str) else value[0]
@@ -239,6 +248,22 @@ def cmd_start(root, cfg, tasks, queue, args):
         errors.append(f"waits for {', '.join(pending)} in QUEUE.md: /agentic:decide")
     by_id = {t.id: t for t in tasks}
     base = integration(cfg)
+    feature = None
+    if core.features_mode(cfg):
+        import agentic_feature
+        features = agentic_feature.load(root, cfg)
+        key = task.meta.get("feature", "").strip().lstrip("#")
+        feature = features.get(key)
+        if not feature:
+            errors.append(f"no feature #{key}" if key else "no feature: the PM gives it one (feature: <issue number>)")
+        elif feature.get("state") != "open":
+            errors.append(f"feature #{key} is '{feature['state']}': no new work on it")
+        else:
+            base = feature["branch"]
+            busy = [t.id for t in tasks if t.meta.get("branch") == base and t.state not in ("done", "ready")
+                    and t.id != task.id]
+            if feature.get("small") and busy:
+                errors.append(f"small feature #{key}: {', '.join(busy)} already works on its branch")
     for dep in task.depends_on:
         d = by_id.get(dep)
         if d and d.state != "done":
@@ -248,7 +273,7 @@ def cmd_start(root, cfg, tasks, queue, args):
                 errors.append(f"depends on {dep} ({d.state if d else 'missing'}); "
                               f"to stack on its branch: --from {dep}")
     rel = os.path.relpath(task.path, root).replace("\\", "/")
-    remote = (cfg.get("shared_remote") or "").strip()
+    remote = "" if feature else (cfg.get("shared_remote") or "").strip()
     if remote and not errors and "--pushed-by-caller" not in args:  # the runner arbitrates by its push
         errors += shared_claim_errors(root, remote, integration(cfg), rel)
     if errors:
@@ -257,11 +282,29 @@ def cmd_start(root, cfg, tasks, queue, args):
         return 1
     slug = os.path.basename(task.path)[len(task.id) + 1:-3]
     branch = f"{kind}/{task.id.lower()}-{slug}"[:80]
+    if feature and feature.get("small"):
+        branch = feature["branch"]
     text = set_meta(set_meta(read(task.path), "state", "in-progress"), "branch", branch)
+    if feature:
+        text = set_meta(text, "base", feature["branch"])  # merged back there, even when stacked
     owner = git(root, "config", "user.name")[1]
     if owner:
         text = set_meta(text, "owner", owner)
     write(task.path, text)
+    if feature:
+        import agentic_feature
+        agentic_feature.sync_for(root, cfg, [task.id], queue)
+        if feature.get("small"):
+            print(f"{task.id}: in-progress, on the branch of its small feature, {branch}")
+            print("Next, exactly:")
+            print(f"  git checkout {branch}")
+        else:
+            where = "its feature" if base == feature["branch"] else f"stacked on {stack}; it merges into {feature['branch']}"
+            print(f"{task.id}: in-progress, branch {branch} from {base} ({where})")
+            print("Next, exactly:")
+            print(f"  git checkout -b {branch} {base}")
+        print("The task file stays local: never commit it.")
+        return 0
     print(f"{task.id}: in-progress, branch {branch} from {base}")
     if base != integration(cfg):
         print(f"Stacked on {stack}: say so to the user; propagate its changes by merge, never rebase.")
@@ -315,6 +358,8 @@ def cmd_state(root, cfg, tasks, queue, args):
         raise SystemExit(f"agentic: run 'agentic verify {task.id}' until it is green before review")
     write(task.path, text)
     print(f"{task.id}: {args[1]}")
+    import agentic_feature
+    agentic_feature.sync_for(root, cfg, [task.id], queue)
     return 0
 
 
@@ -403,7 +448,7 @@ class CheckLock:
 
 
 def cmd_verify(root, cfg, tasks, queue, args):
-    task_id = args[0] if args else task_id_of_branch(current_branch(root))
+    task_id = args[0] if args else task_for_branch(tasks, current_branch(root))
     if not task_id:
         raise SystemExit("usage: agentic verify TASK-n (or run it on the task's branch)")
     task = find(tasks, task_id)
@@ -487,7 +532,7 @@ def cmd_close(root, cfg, tasks, queue, args):
     open_ = [a["id"] for a in task.criteria if a["done"] not in "xX"]
     if open_:
         raise SystemExit(f"agentic: {task.id} cannot close, not validated: {', '.join(open_)}")
-    tasks_dir = os.path.join(root, cfg.get("tasks_dir", "tasks"))
+    tasks_dir = core.tasks_path(root, cfg)
     dest = os.path.join(tasks_dir, "done", os.path.basename(task.path))
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     write(task.path, set_meta(read(task.path), "state", "done"))
@@ -497,12 +542,17 @@ def cmd_close(root, cfg, tasks, queue, args):
         f.write(core.render_index(fresh, queue))
     rel = lambda p: os.path.relpath(p, root).replace("\\", "/")
     print(f"{task.id}: done, moved to {rel(dest)}")
+    if core.features_mode(cfg):
+        import agentic_feature
+        agentic_feature.sync_for(root, cfg, [task.id], queue)
+        print("The task files stay local: nothing to stage.")
+        return 0
     print(f"Stage: git add {rel(task.path)} {rel(dest)} {rel(os.path.join(tasks_dir, 'INDEX.md'))}")
     return 0
 
 
 def cmd_current(root, cfg, tasks, queue, args):
-    task_id = task_id_of_branch(current_branch(root))
+    task_id = task_for_branch(tasks, current_branch(root))
     if not task_id:
         return 1
     print(task_id)
@@ -515,7 +565,7 @@ def cmd_answer(root, cfg, tasks, queue, args):
     qid, answer = args[0], args[1].strip()
     if qid not in queue:
         raise SystemExit(f"agentic: {qid} not in QUEUE.md")
-    tasks_dir = os.path.join(root, cfg.get("tasks_dir", "tasks"))
+    tasks_dir = core.tasks_path(root, cfg)
     qpath = os.path.join(tasks_dir, "QUEUE.md")
     text = read(qpath)
     m = re.search(rf"^## {re.escape(qid)} · .*$", text, re.M)
@@ -549,6 +599,8 @@ def cmd_answer(root, cfg, tasks, queue, args):
     print(f"{qid}: answered")
     if freed:
         print(f"unblocked: {', '.join(freed)}")
+    import agentic_feature
+    agentic_feature.sync_for(root, cfg, [t.id for t in tasks if qid in t.blocked_on], queue)
     return 0
 
 
@@ -564,6 +616,7 @@ def export_state(root, cfg, tasks, queue, base=None):
             "id": t.id, "title": t.title, "state": t.state, "kind": "sans-code" if t.no_code else "code",
             "depends_on": t.depends_on, "blocked_on": t.blocked_on, "waits_for": waits,
             "branch": t.meta.get("branch", ""),
+            "feature": t.meta.get("feature", "").strip().lstrip("#"),
             "owner": t.meta.get("owner", ""),
             "path": os.path.relpath(t.path, base or root).replace("\\", "/"),
             "criteria": [{"id": a["id"], "text": a["text"], "method": a["method"],

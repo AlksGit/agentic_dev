@@ -67,8 +67,8 @@ Talk to the user in French, short; code, comments, identifiers and commits in En
 1. `agentic state <id> review` (refused unless the verification is green on the current
    code), commit the task file.
 2. Launch the `agentic:reviewer` subagent, by that full name (a project's own `reviewer`
-   agent is not it), with: the task id and the branch. It reads the integration
-   branch from `.claude/agentic.json` itself: a name retyped in the prompt was once wrong.
+   agent is not it), with: the task id and the branch. It reads the base branch from the
+   task file and `.claude/agentic.json` itself: a name retyped in the prompt was once wrong.
 3. Append its verdict verbatim to a `## Revue` section of the task file, as `### Revue <n> —
    acceptée|refusée`, and commit.
 4. Refused: `agentic state <id> in-progress`, fix each finding, verify, review again.
@@ -90,6 +90,28 @@ Talk to the user in French, short; code, comments, identifiers and commits in En
 5. Push the integration branch only if the user asks; the guard asks again.
 
 At autonomy level 0, also ask before creating the branch and before each commit.
+
+## Features workflow
+
+When `.claude/agentic.json` has `workflow: features` (rules in `task-format`):
+- Task files stay local: never `git add` them, never commit them. Skip every "commit the task
+  file" step above.
+- `agentic start` prints only the checkout: a task branch from the feature branch, or, for a
+  small feature, the feature branch itself.
+- `<integration>` above means the task's `base:` (its feature branch), in the self-review diff,
+  for the reviewer and for the merge. A small feature has nothing to merge: close it.
+- After the merge into the feature branch, push it (`git push <remote> <feature branch>`):
+  allowed without asking. Never commit, merge or push on the integration branch or `main`.
+- The last task of a feature closed: tell the user, and on their go deliver it:
+  1. `agentic feature finish <n>`, then follow what it prints: merge the integration branch
+     in, then on the feature branch the checklist items the author owns (version number,
+     changelog line, README status table, technical docs), one commit each.
+  2. `agentic feature mr <n>`: a clean-checkout verification, then the merge request. Red:
+     fix on the feature branch, again.
+  3. Give the user the merge request link and the checklist lines left to them.
+  4. Not an interface change: ask for the merge; with an explicit yes,
+     `agentic feature merge <n>` (the guard asks again). An interface change: a colleague
+     checks and merges; say so and stop.
 
 ## Runner mode
 

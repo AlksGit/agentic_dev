@@ -6,6 +6,12 @@
                 [--state-remote NAME] [--issues github] [--issue-trusted login,login]
                 [--skills django-web,embedded-stm32] [--design docs/design] [--hub pro|perso]
                 [--private-names "Client,Product"] [--ci github|gitlab|none] [--dry-run] [--marketplace|--no-marketplace]
+                [--workflow direct|features] [--forge gitlab|github] [--forge-remote NAME]
+                [--feature-branch "feature/{issue}-{slug}"]
+
+--workflow features: the integration branch changes only by merge request, one per feature;
+the agentic files (.claude/, CLAUDE.md, tasks, queue) stay out of git, and each feature's
+issue on the forge shows its tasks.
 
 Already set up: --integration and --check are not needed; the config gets the settings a
 newer version added (with their defaults) and the options given, and keeps everything else.
@@ -80,7 +86,10 @@ OPTIONS = {"--integration": ("integration_branch", str), "--tasks-dir": ("tasks_
            "--shared-remote": ("shared_remote", str), "--state-remote": ("state_remote", str),
            "--skills": ("domain_skills", as_names), "--design": ("design_dir", str),
            "--issues": ("issue_host", str), "--issue-trusted": ("issue_trusted", as_names),
-           "--private-names": ("private_names", as_names), "--level": ("autonomy_level", int)}
+           "--private-names": ("private_names", as_names), "--level": ("autonomy_level", int),
+           "--workflow": ("workflow", str), "--forge": ("forge", str), "--forge-remote": ("forge_remote", str),
+           "--feature-branch": ("feature_branch", str)}
+LOCAL = ".claude/agentic"  # where the features workflow keeps tasks and decisions, git-ignored
 
 
 def given(args):
@@ -111,7 +120,9 @@ def plan(root, args):
     else:
         if not opt(args, "--integration") or not opt(args, "--check"):
             raise SystemExit("agentic setup: --integration and --check are required")
-        cfg = {**template_cfg, "tasks_dir": "tasks", "decisions_log": "docs/decisions.md",
+        local = given(args).get("workflow") == "features"
+        cfg = {**template_cfg, "tasks_dir": f"{LOCAL}/tasks" if local else "tasks",
+               "decisions_log": f"{LOCAL}/decisions.md" if local else "docs/decisions.md",
                "build_command": "", "install_command": "", "preview_command": "", "preview_open": "",
                "shared_remote": "", "state_remote": "", "domain_skills": [], "design_dir": "",
                "issue_host": "", "issue_trusted": [], "autonomy_level": 1, **given(args)}
@@ -138,11 +149,18 @@ def plan(root, args):
             actions.append((rel, "create", lambda p, c=content: write_text(p, c)))
 
     ignore = os.path.join(root, ".gitignore")
-    if ".venv" in (cfg.get("install_command") or ""):
-        text = open(ignore, encoding="utf-8").read() if os.path.exists(ignore) else ""
-        if not any(l.strip().strip("/") == ".venv" for l in text.splitlines()):
-            new = (text.rstrip("\n") + "\n" if text else "") + ".venv/\n"
-            actions.append((".gitignore", "append" if text else "create", lambda p, c=new: write_text(p, c)))
+    text = open(ignore, encoding="utf-8").read() if os.path.exists(ignore) else ""
+    lines = [l.strip().strip("/") for l in text.splitlines()]
+    want = []
+    if ".venv" in (cfg.get("install_command") or "") and ".venv" not in lines:
+        want.append(".venv/")
+    if cfg.get("workflow") == "features":  # agent files are never shared in the repository
+        ignored = ignored_paths(root, [".claude/agentic.json", "CLAUDE.md"])
+        want += [line for line, rel in ((".claude/", ".claude/agentic.json"), ("CLAUDE.md", "CLAUDE.md"))
+                 if rel not in ignored]
+    if want:
+        new = (text.rstrip("\n") + "\n" if text else "") + "\n".join(want) + "\n"
+        actions.append((".gitignore", "append" if text else "create", lambda p, c=new: write_text(p, c)))
 
     claude_md = os.path.join(root, "CLAUDE.md")
     line = CLAUDE_LINE.format(tasks=tasks)
@@ -164,6 +182,13 @@ def plan(root, args):
         elif "agentic-check" not in open(path, encoding="utf-8").read():
             actions.append((rel, "exists: add the check by hand", None))
     return actions
+
+
+def load_cfg(root):
+    try:
+        return load_json(os.path.join(root, ".claude", "agentic.json"))
+    except (OSError, ValueError):
+        return {}
 
 
 def load_cfg_tasks(root, args):
@@ -198,8 +223,14 @@ def main(root, args):
             path = os.path.join(root, rel)
             os.makedirs(os.path.dirname(path) or root, exist_ok=True)
             writer(path)
-    ignored = ignored_paths(root, [".claude/agentic.json", ".claude/settings.json",
-                                   load_cfg_tasks(root, args) + "/QUEUE.md"])
+    features = (given(args).get("workflow") or load_cfg(root).get("workflow")) == "features"
+    if features:
+        tasks = load_cfg_tasks(root, args)
+        if tasks + "/QUEUE.md" not in ignored_paths(root, [tasks + "/QUEUE.md"]):
+            print(f"WARNING: workflow features, but git tracks {tasks}/: task files would reach the "
+                  f"merge request. Keep them under .claude/ (tasks_dir), migrate moves them.", file=sys.stderr)
+    ignored = [] if features else ignored_paths(root, [".claude/agentic.json", ".claude/settings.json",
+                                                       load_cfg_tasks(root, args) + "/QUEUE.md"])
     if ignored:
         print("WARNING: git ignores " + ", ".join(ignored) + ": they would never be committed, and "
               "worktrees and colleagues would not have them. Make .gitignore keep them, e.g. replace "

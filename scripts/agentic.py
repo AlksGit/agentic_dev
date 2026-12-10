@@ -11,6 +11,7 @@ Usage:
   agentic close ID                      mark done, move to done/, regenerate the index
   agentic current                       print the task id of the current branch
   agentic answer Q "réponse"            record an answer in QUEUE.md, unblock what it frees
+  agentic feature start|list|sync|set|finish|mr|merge   features (workflow features; agentic feature -h)
   agentic preview [TASK ...] [--open]   one validation page of the deliveries waiting for the user
   agentic serve [--port N]              serve that page (started by preview --open)
   agentic publish [--quiet]             state on the remote's agentic/state branch (state_remote)
@@ -161,17 +162,51 @@ def git_toplevel(cwd=None):
     return ""
 
 
+def has_config(folder):
+    return bool(folder) and os.path.isfile(os.path.join(folder, ".claude", "agentic.json"))
+
+
+def main_worktree(path):
+    """The main checkout of the repository holding path, '' when none is found."""
+    try:
+        out = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=path,
+                             capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    common = os.path.normpath(out.stdout.strip()) if out.returncode == 0 and out.stdout.strip() else ""
+    return os.path.dirname(common) if os.path.basename(common) == ".git" else ""
+
+
+def home(root):
+    """Where the project's agentic files are. In the main checkout, or in a worktree of a
+    project that commits them, root itself. A project whose agentic files stay out of git
+    (workflow 'features') has them in its main checkout only: its worktrees read them there."""
+    if has_config(root):
+        return root
+    main = main_worktree(root) if root else ""
+    return main if has_config(main) else root
+
+
+def features_mode(cfg):
+    return cfg.get("workflow") == "features"
+
+
+def tasks_path(root, cfg):
+    return os.path.join(home(root), cfg.get("tasks_dir", "tasks"))
+
+
 def project_root():
     """The agentic project of the repository you are in, before the folder Claude was opened
-    in: a workspace holding several repositories (a manifest, submodules) is not the project."""
+    in: a workspace holding several repositories (a manifest, submodules) is not the project.
+    A worktree stays the root (its code is checked there); home() finds the agentic files."""
     here = git_toplevel()
-    if here and os.path.isfile(os.path.join(here, ".claude", "agentic.json")):
+    if here and (has_config(here) or has_config(main_worktree(here))):
         return here
     return os.environ.get("CLAUDE_PROJECT_DIR") or here or os.getcwd()
 
 
 def load_config(root):
-    path = os.path.join(root, ".claude", "agentic.json")
+    path = os.path.join(home(root), ".claude", "agentic.json")
     if not os.path.exists(path):
         raise SystemExit(f"agentic: {path} is missing. Run /agentic:init in this project.")
     with open(path, encoding="utf-8") as f:
@@ -326,7 +361,7 @@ def main(argv):
     if argv[0] == "serve":
         import agentic_serve
         return agentic_serve.main(root, cfg, argv[1:])
-    tasks_dir = os.path.join(root, cfg.get("tasks_dir", "tasks"))
+    tasks_dir = tasks_path(root, cfg)
     tasks = load_tasks(tasks_dir)
     queue = parse_queue(os.path.join(tasks_dir, "QUEUE.md"))
     cmd = argv[0]
@@ -345,6 +380,9 @@ def main(argv):
     if cmd == "preview":
         import agentic_preview
         return agentic_preview.cmd_preview(root, cfg, tasks, queue, argv[1:])
+    if cmd == "feature":
+        import agentic_feature
+        return agentic_feature.cmd_feature(root, cfg, tasks, queue, argv[1:])
     if cmd == "next-id":
         print(next_id(tasks))
         return 0
@@ -373,6 +411,11 @@ def main(argv):
         for cycle in find_cycles(tasks):
             print(f"dependency cycle: {' -> '.join(cycle)}")
             failed += 1
+        if features_mode(cfg):
+            import agentic_feature
+            for line in agentic_feature.check_lines(root, cfg, wanted):
+                print(line)
+                failed += 1
         if not failed:
             print(f"OK: {len(wanted)} tâche(s) conformes")
         return 1 if failed else 0

@@ -58,9 +58,32 @@ hardware, answering someone. No branch, no dev session, no review; criteria are 
 owned by someone else is theirs: neither the dev nor the PM changes it, and nobody else starts
 it.
 
+## Features workflow (`workflow: features`)
+
+The integration branch, and `main`, change only by merge request on the forge (GitLab with
+`glab`, GitHub with `gh`), one per feature. A feature is one issue and one branch
+(`feature/<issue>-<slug>`) from the integration branch, of about a day to two weeks of work.
+- **Small**: one task, worked on the feature branch itself. **Big**: several tasks, each on
+  its own branch from the feature branch, merged back into it.
+- Every task names its feature in its front matter: `feature: <issue number>`. `agentic start`
+  writes `base:`, the branch the task merges into.
+- Task files, the queue, the registry `features.json` and the decisions log stay local
+  (git-ignored, under `.claude/`): never commit them. The issue is what colleagues see.
+- The issue's tracking block lists every task and its state. Mandatory: `agentic start`,
+  `state`, `close` and `answer` rewrite it; after writing or editing tasks by hand run
+  `agentic feature sync <n>`. `agentic check` fails while an issue is behind.
+- A feature that changes an interface between components (protocol, pinout, connector, file
+  format) is marked `agentic feature set <n> --interface yes`: a colleague checks its merge
+  request and merges it.
+- Delivery: `agentic feature finish <n>` (every task done), the author's checklist items on
+  the feature branch (version, changelog, README status, docs), `agentic feature mr <n>`
+  (clean-checkout verification, push, merge request), then with the user's go
+  `agentic feature merge <n>`. The integration branch to `main` and releases are never ours.
+
 ## Definition of Ready
 
 - Contexte says why, and why each dependency.
+- Features workflow: `feature:` names an open feature.
 - At least one AC; every AC follows the rules below.
 - Hors périmètre is written.
 - Every id in `depends_on` exists; every id in `blocked_on` exists in the queue.

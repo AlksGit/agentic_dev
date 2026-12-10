@@ -114,6 +114,12 @@ l'utilisateur, pas du projet.
 | `domain_skills` | skills de savoir-faire du projet (`django-web`, `embedded-stm32`…) : le dev les suit, le PM pose leurs questions « Demander », le relecteur refuse leur liste « Refus automatique » |
 | `design_dir` | vide par défaut ; un dossier pour les documents de design (`brouillon → validé → tel que construit`, `verified_against`) : le PM les écrit quand le travail joint des composants, le relecteur refuse un diff qui contredit un document validé (D-035) |
 | `exclusive_checks` | `true` par défaut : une seule vérification à la fois par projet, tous worktrees confondus (verrou dans le dossier git commun) |
+| `workflow` | `direct` par défaut ; `features` : l'intégration ne bouge que par merge request, une par feature, et les fichiers agentic restent hors de git (D-038) |
+| `forge`, `forge_remote` | `gitlab` ou `github`, et le remote où vivent issues et merge requests ; vides : déduits du remote |
+| `feature_branch` | `feature/{issue}-{slug}` |
+
+En mode `features`, ce fichier, les tâches et la file ne sont pas versionnés : ils vivent dans
+le checkout principal, et les worktrees les y lisent.
 
 ## 6. Installation et mise à jour
 
