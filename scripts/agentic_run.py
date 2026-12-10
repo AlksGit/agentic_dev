@@ -286,14 +286,15 @@ class Session(threading.Thread):
     def run(self):
         r = self.runner
         log_path = os.path.join(r.dir, "logs", f"{self.task_id}-{self.number}.jsonl")
-        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.cwd, AGENTIC_RUNNER="1")  # hooks: a runner session
+        env = dict(work.child_env(self.cwd), CLAUDE_PROJECT_DIR=self.cwd, AGENTIC_RUNNER="1")  # hooks: a runner session
         env.pop("CLAUDECODE", None)
         group = ProcessGroup()
         try:
             with open(log_path, "w", encoding="utf-8", newline="\n") as log:
                 self.proc = subprocess.Popen(self.command or r.session_command(), cwd=self.cwd, env=env, stdin=subprocess.PIPE,
                                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                             encoding="utf-8", errors="replace", **group.popen_options())
+                                             encoding="utf-8", errors="replace",
+                                             **work.background(group.popen_options()))
                 group.adopt(self.proc)
                 # When claude exits, whatever it left running goes too; that also closes the
                 # output pipe a leftover may hold, which would keep the reading below waiting.

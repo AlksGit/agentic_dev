@@ -3,6 +3,18 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-037 · Vérifications et sessions en priorité basse, `.venv` du projet en tête du PATH — acceptée
+- **Contexte** : le runner, ses sessions et les suites de tests saturaient le processeur du
+  poste ; un projet Python vérifié avec le Python du système voyait les paquets d'autres
+  outils masquer les versions qu'il demande.
+- **Alternatives** : un verrou unique pour toute la machine (les projets s'attendent les uns
+  les autres) ; un réglage `venv` par projet ; laisser l'agent créer et activer son venv.
+- **Justification** : la priorité basse laisse la main à l'utilisateur sans rien ralentir quand
+  la machine est libre, et les processus enfants en héritent. Un `.venv` à la racine est la
+  convention Python ; le mettre en tête du PATH, même avant sa création, suffit à ce que la
+  commande d'installation le remplisse et que le check s'y exécute.
+- **Réversibilité** : facile.
+
 ## D-036 · Un projet agentic par dépôt de code, même quand l'ancien système en couvrait plusieurs — acceptée
 - **Contexte** : les anciens systèmes réunissaient plusieurs dépôts (firmware, appli, matériel)
   autour d'un dépôt partagé pour le backlog, le design et les décisions.

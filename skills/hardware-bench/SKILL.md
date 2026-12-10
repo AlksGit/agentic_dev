@@ -94,6 +94,9 @@ ground, then the supply voltage, then the probe. A board with no supply looks lo
 - Tests never touch the bench unless asked: hardware targets are named as such and are not
   part of the check command. A fake bench built from recorded real output covers the logic,
   and powers a `--demo` mode.
+- Recorded output is kept byte for byte: its folder is `-text` in `.gitattributes`
+  (`tests/recorded/** -text`), or git rewrites its line endings and a test that passes on one
+  machine fails after a checkout or a merge on another.
 - A task that uses the bench ends with a criterion "bench left as found" (wiring, power,
   images, switches).
 - Everything observed on real hardware is a `humain` or `mesure` criterion, with the command

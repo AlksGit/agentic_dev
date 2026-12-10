@@ -129,10 +129,42 @@ def command_of(ac):
     return m.group(1) if m else ""
 
 
+VENV = ".venv"
+BELOW_NORMAL = 0x00004000  # Windows priority class; children inherit it
+
+
+def venv_bin(cwd):
+    return os.path.join(cwd, VENV, "Scripts" if os.name == "nt" else "bin")
+
+
+def child_env(cwd, env=None):
+    """The environment of a command or session run in cwd. A Python virtual environment in
+    cwd/.venv comes first on the PATH, also before it exists: an install command can create
+    it (`python -m venv .venv && python -m pip install -e .`) and the second `python` is
+    already the venv's. A venv ignores the user's own site-packages, so a package installed
+    there for another tool no longer hides the version the project asks for."""
+    env = dict(os.environ if env is None else env)
+    env["PATH"] = venv_bin(cwd) + os.pathsep + env.get("PATH", "")
+    if os.path.isdir(os.path.join(cwd, VENV)):
+        env["VIRTUAL_ENV"] = os.path.join(cwd, VENV)
+    return env
+
+
+def background(options=None):
+    """Popen options that run a child, and everything it starts, below normal priority, so
+    that test suites and agent sessions never take the machine from the user."""
+    options = dict(options or {})
+    if os.name == "nt":
+        options["creationflags"] = options.get("creationflags", 0) | BELOW_NORMAL
+    else:
+        options["preexec_fn"] = lambda: os.nice(10)
+    return options
+
+
 def run_shell(cmd, root):
     try:
-        out = subprocess.run(cmd, cwd=root, shell=True, capture_output=True, text=True,
-                             encoding="utf-8", errors="replace", timeout=CMD_TIMEOUT)
+        out = subprocess.run(cmd, cwd=root, shell=True, capture_output=True, text=True, env=child_env(root),
+                             encoding="utf-8", errors="replace", timeout=CMD_TIMEOUT, **background())
         lines = (out.stdout + out.stderr).strip().splitlines()
         return out.returncode, lines
     except subprocess.TimeoutExpired:
