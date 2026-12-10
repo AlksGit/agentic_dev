@@ -1054,6 +1054,9 @@ def main(root, cfg, args):
             print(f'python "{SCRIPT}" run')
             print("(once per machine, to type only `agentic run`: agentic install-cli)")
         return 0
+    if core.features_mode(cfg):
+        raise SystemExit("agentic run: the features workflow is not run headless yet; "
+                         "work each task with /agentic:dev")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
     return Runner(root, cfg, args).run()

@@ -69,8 +69,10 @@ def refspec_targets(args):
     return positional, targets
 
 
-def check_git(args, branch, integration):
-    """Return (decision, reason) for one git invocation (args after 'git')."""
+def check_git(args, branch, integration, protected=(), push_free=False):
+    """Return (decision, reason) for one git invocation (args after 'git').
+    integration: branches a merge into asks the user first (and a push too, unless push_free).
+    protected: branches that change only by merge request, on the forge (features workflow)."""
     i = 0
     while i < len(args) and args[i].startswith("-"):
         opt = args[i]
@@ -84,6 +86,9 @@ def check_git(args, branch, integration):
     flags = short_flags(rest)
     long_ = {a.split("=", 1)[0] for a in rest if a.startswith("--")}
     on_integration = branch in integration
+    on_protected = branch in protected
+    by_request = (f"'{branch}' changes only by merge request (agentic feature mr): work on a "
+                  f"task or feature branch.")
 
     if sub == "reset":
         return DENY, ("git reset is blocked. To unstage: git restore --staged <path>. "
@@ -117,6 +122,8 @@ def check_git(args, branch, integration):
             return DENY, "Stage explicit paths: git add <path> <path>. -A, -u and . are blocked."
     if sub == "commit" and ("a" in flags or "--all" in long_):
         return DENY, "git commit -a is blocked. Stage explicit paths with git add <path>, then commit."
+    if sub == "commit" and on_protected:
+        return DENY, by_request
     if sub == "push":
         forced = ("f" in flags or "d" in flags
                   or any(a.startswith(("--force", "--mirror", "--delete", "--prune")) for a in rest))
@@ -124,38 +131,68 @@ def check_git(args, branch, integration):
         targets = [branch if t in ("HEAD", "@") else t for t in targets]
         if forced or any(s.startswith(("+", ":")) for s in positional[1:]):
             return DENY, "Force-push, mirror and remote deletion are blocked."
+        if any(t in protected for t in targets) or (not targets and on_protected):
+            return DENY, f"Push to {', '.join(protected)} is refused: they change only by merge request."
+        if push_free and "--all" not in long_:
+            return ALLOW, ""
         if "--all" in long_ or any(t in integration for t in targets) or (not targets and on_integration):
             return ASK, (f"Push to the integration branch ({', '.join(integration)}) "
                          "needs the user's explicit go.")
+    if sub == "merge" and on_protected and not long_ & {"--abort", "--continue", "--quit"}:
+        return DENY, by_request
     if sub == "merge" and on_integration and not long_ & {"--abort", "--continue", "--quit"}:
         return ASK, f"Merging into the integration branch ({branch}) needs the user's explicit go."
     return ALLOW, ""
 
 
-def evaluate(command, branch, integration):
+FEATURE_MERGE = re.compile(r"\bagentic(?:\.cmd|\.py)?\b.*\bfeature\s+merge\b")
+
+
+def evaluate(command, branch, integration, protected=(), push_free=False):
     """Strictest decision over every git invocation in a command line."""
     order = {ALLOW: 0, ASK: 1, DENY: 2}
     result = (ALLOW, "")
+    if FEATURE_MERGE.search(command):
+        result = (ASK, "Merging a feature's merge request into the integration branch needs the user's explicit go.")
     for seg in tokenize(command):
         for k, tok in enumerate(seg):
             if is_git(tok):
-                decision = check_git(seg[k + 1:], branch, integration)
+                decision = check_git(seg[k + 1:], branch, integration, protected, push_free)
                 if order[decision[0]] > order[result[0]]:
                     result = decision
                 break
     return result
 
 
-def integration_branches(project_dir):
-    path = os.path.join(project_dir or ".", ".claude", "agentic.json")
+def load_cfg(project_dir):
     try:
-        with open(path, encoding="utf-8") as f:
-            value = json.load(f).get("integration_branch")
-        if value:
-            return (value,) if isinstance(value, str) else tuple(value)
+        with open(os.path.join(project_dir or ".", ".claude", "agentic.json"), encoding="utf-8") as f:
+            return json.load(f)
     except (OSError, ValueError):
-        pass
+        return {}
+
+
+def integration_branches(project_dir, cfg=None):
+    value = (load_cfg(project_dir) if cfg is None else cfg).get("integration_branch")
+    if value:
+        return (value,) if isinstance(value, str) else tuple(value)
     return DEFAULT_INTEGRATION
+
+
+def branch_rules(project_dir, cwd):
+    """(integration, protected, push_free) for the project. In the features workflow the
+    integration branch and main change only by merge request; the open feature branches are
+    where task branches merge (with the user's go), and they are pushed freely."""
+    cfg = load_cfg(project_dir)
+    integ = integration_branches(project_dir, cfg)
+    if cfg.get("workflow") != "features":
+        return integ, (), False
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+    import agentic_feature
+    features = agentic_feature.load(cwd or project_dir, cfg)
+    feature_branches = tuple(f["branch"] for f in features.values() if f.get("state") != "merged")
+    protected = integ + tuple(b for b in ("main", "master") if b not in integ)
+    return feature_branches, protected, True
 
 
 def toplevel(cwd):
@@ -165,6 +202,16 @@ def toplevel(cwd):
         return out.stdout.strip() if out.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         return ""
+
+
+def main_worktree(path):
+    try:
+        out = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=path,
+                             capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    common = os.path.normpath(out.stdout.strip()) if out.returncode == 0 and out.stdout.strip() else ""
+    return os.path.dirname(common) if os.path.basename(common) == ".git" else ""
 
 
 def current_branch(cwd):
@@ -179,16 +226,20 @@ def current_branch(cwd):
 def main():
     payload = json.load(sys.stdin)
     command = (payload.get("tool_input") or {}).get("command") or ""
-    if "git" not in command:
+    if "git" not in command and "feature" not in command:
         return 0
     cwd = payload.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
-    if not any(os.path.exists(os.path.join(d, ".claude", "agentic.json")) for d in (project, toplevel(cwd)) if d):
-        return 0
     here = toplevel(cwd)
+    main_checkout = main_worktree(here) if here else ""
+    if not any(os.path.exists(os.path.join(d, ".claude", "agentic.json")) for d in (project, here, main_checkout) if d):
+        return 0
     if here and os.path.exists(os.path.join(here, ".claude", "agentic.json")):
         project = here  # a repository inside the folder Claude was opened in: its own settings
-    decision, reason = evaluate(command, current_branch(cwd), integration_branches(project))
+    elif main_checkout and os.path.exists(os.path.join(main_checkout, ".claude", "agentic.json")):
+        project = main_checkout  # a worktree of a project whose agentic files stay out of git
+    integration, protected, push_free = branch_rules(project, cwd)
+    decision, reason = evaluate(command, current_branch(cwd), integration, protected, push_free)
     if decision == DENY:
         print(f"agentic guard_git: {reason}", file=sys.stderr)
         return 2

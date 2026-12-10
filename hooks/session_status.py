@@ -69,14 +69,14 @@ def main():
         return 0
     cwd = payload.get("cwd") or os.getcwd()
     root = work.git(cwd, "rev-parse", "--show-toplevel")[1] or os.environ.get("CLAUDE_PROJECT_DIR") or cwd
-    if not os.path.exists(os.path.join(root, ".claude", "agentic.json")):
+    if not core.has_config(core.home(root)):
         return 0
     try:
         cfg = core.load_config(root)
     except SystemExit as exc:  # a broken config is reported, it never stops the session
         print(f"agentic: {exc}", file=sys.stderr)
         return 0
-    tasks_dir = os.path.join(root, cfg.get("tasks_dir", "tasks"))
+    tasks_dir = core.tasks_path(root, cfg)
     with redirect_stdout(io.StringIO()):  # nothing but our JSON may reach stdout
         lines = status.status_lines(*status.collect(root, cfg, core.load_tasks(tasks_dir),
                                                     core.parse_queue(os.path.join(tasks_dir, "QUEUE.md"))))

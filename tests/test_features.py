@@ -1,0 +1,362 @@
+"""The features workflow: one issue and one branch per feature, local task files, the
+integration branch moved only by merge request. The forge is tests/fake_forge.py."""
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+sys.path.insert(0, os.path.join(ROOT, "hooks"))
+
+import agentic  # noqa: E402
+import agentic_feature as feature  # noqa: E402
+import agentic_work as work  # noqa: E402
+import branch_first  # noqa: E402
+import guard_git  # noqa: E402
+
+PY = sys.executable.replace("\\", "/")
+TASKS = ".claude/agentic/tasks"
+
+TASK = """---
+id: {id}
+title: Tâche {id}
+state: ready
+depends_on: []
+blocked_on: []
+feature: {feature}
+---
+## Contexte
+Pour la feature.
+
+## Critères d'acceptation
+- [ ] AC1 — passe · vérif : auto (`"{py}" -c "pass"`)
+
+## Hors périmètre
+- rien
+
+## Livré
+"""
+
+
+def sh(cwd, *args):
+    out = subprocess.run(list(args), cwd=cwd, capture_output=True, text=True)
+    if out.returncode:
+        raise AssertionError(f"{args}: {out.stdout}{out.stderr}")
+    return out.stdout.strip()
+
+
+class Features(unittest.TestCase):
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp())
+        self.remote = os.path.join(self.tmp, "remote.git")
+        self.root = os.path.join(self.tmp, "repo")
+        sh(self.tmp, "git", "init", "-q", "--bare", "-b", "dev", self.remote)
+        os.makedirs(self.root)
+        sh(self.root, "git", "init", "-q", "-b", "dev")
+        sh(self.root, "git", "config", "user.email", "t@example.invalid")
+        sh(self.root, "git", "config", "user.name", "t")
+        sh(self.root, "git", "remote", "add", "origin", self.remote)
+        with open(os.path.join(self.root, ".gitignore"), "w") as f:
+            f.write(".claude/\nCLAUDE.md\n")
+        with open(os.path.join(self.root, "app.py"), "w") as f:
+            f.write("print('v1')\n")
+        sh(self.root, "git", "add", ".gitignore", "app.py")
+        sh(self.root, "git", "commit", "-qm", "init")
+        sh(self.root, "git", "push", "-q", "origin", "dev")
+        self.cfg = {"integration_branch": "dev", "workflow": "features", "tasks_dir": TASKS,
+                    "check_command": f'"{PY}" -c "pass"', "feature_branch": "feature/{issue}-{slug}"}
+        os.makedirs(os.path.join(self.root, *TASKS.split("/"), "done"))
+        self.write_cfg()
+        with open(self.path("QUEUE.md"), "w", encoding="utf-8") as f:
+            f.write("# File\n")
+        self.db = os.path.join(self.tmp, "forge.json")
+        os.environ.update(CLAUDE_PROJECT_DIR=self.root, AGENTIC_FORGE_CMD=os.path.join(ROOT, "tests", "fake_forge.py"),
+                          AGENTIC_FAKE_FORGE_DB=self.db)
+
+    def tearDown(self):
+        for k in ("CLAUDE_PROJECT_DIR", "AGENTIC_FORGE_CMD", "AGENTIC_FAKE_FORGE_DB", "AGENTIC_FAKE_FORGE_FAIL"):
+            os.environ.pop(k, None)
+        sh(self.root, "git", "worktree", "prune")
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write_cfg(self):
+        os.makedirs(os.path.join(self.root, ".claude"), exist_ok=True)
+        with open(os.path.join(self.root, ".claude", "agentic.json"), "w") as f:
+            json.dump(self.cfg, f)
+
+    def path(self, *parts):
+        return os.path.join(self.root, *TASKS.split("/"), *parts)
+
+    def task(self, tid, feat):
+        with open(self.path(f"{tid}-x.md"), "w", encoding="utf-8") as f:
+            f.write(TASK.format(id=tid, feature=feat, py=PY))
+
+    def cli(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            try:
+                code = agentic.main(list(args))
+            except SystemExit as e:
+                code, err = 1, io.StringIO(str(e))
+        self.out, self.err = out.getvalue(), err.getvalue()
+        return code
+
+    def forge(self):
+        with open(self.db, encoding="utf-8") as f:
+            return json.load(f)
+
+    def body(self, n=1):
+        return self.forge()["issues"][str(n)]["body"]
+
+    def start(self, title="Ajouter le capteur", *flags):
+        self.assertEqual(self.cli("feature", "start", title, *flags), 0, self.out + self.err)
+
+    def done(self, tid):
+        """A task carried to done the way the dev skill does it (criteria ticked by verify)."""
+        self.assertEqual(self.cli("start", tid), 0, self.out)
+        branch = agentic.parse_task(self.path(f"{tid}-x.md")).meta["branch"]
+        base = agentic.parse_task(self.path(f"{tid}-x.md")).meta["base"]
+        if branch != base:
+            sh(self.root, "git", "checkout", "-q", "-b", branch, base)
+        else:
+            sh(self.root, "git", "checkout", "-q", branch)
+        with open(os.path.join(self.root, f"{tid}.txt"), "w") as f:
+            f.write(tid)
+        sh(self.root, "git", "add", f"{tid}.txt")
+        sh(self.root, "git", "commit", "-qm", tid)
+        self.assertEqual(self.cli("verify", tid), 0, self.out)
+        if branch != base:
+            sh(self.root, "git", "checkout", "-q", base)
+            sh(self.root, "git", "merge", "-q", "--no-ff", "--no-edit", branch)
+        self.assertEqual(self.cli("close", tid), 0, self.out + self.err)
+
+    # ---- features and their issue ------------------------------------------------------
+
+    def test_start_creates_the_issue_and_pushes_the_branch_from_dev(self):
+        self.start()
+        self.assertIn("feature/1-ajouter-le-capteur", sh(self.remote, "git", "branch", "--list"))
+        self.assertEqual(sh(self.root, "git", "rev-parse", "feature/1-ajouter-le-capteur"),
+                         sh(self.root, "git", "rev-parse", "dev"))
+        self.assertIn(feature.START, self.body())
+        self.assertIn("Tâches pas encore cadrées", self.body())
+
+    def test_a_task_branches_from_its_feature_and_the_issue_follows_it(self):
+        self.start()
+        self.task("TASK-001", "1")
+        self.task("TASK-002", "1")
+        self.assertEqual(self.cli("feature", "sync", "1"), 0, self.out)
+        self.assertIn("- [ ] TASK-001 · Tâche TASK-001 · prête", self.body())
+        self.assertEqual(self.cli("start", "TASK-001"), 0, self.out)
+        self.assertIn("git checkout -b feat/task-001-x feature/1-ajouter-le-capteur", self.out)
+        self.assertNotIn("git add", self.out)
+        self.assertIn("TASK-001 · Tâche TASK-001 · en cours", self.body())
+        self.assertEqual(sh(self.root, "git", "status", "--porcelain"), "")  # task files stay out of git
+        sh(self.root, "git", "checkout", "-q", "-b", "feat/task-001-x", "feature/1-ajouter-le-capteur")
+        self.assertEqual(self.cli("verify", "TASK-001"), 0, self.out)
+        self.assertEqual(self.cli("close", "TASK-001"), 0, self.out)
+        self.assertIn("- [x] TASK-001 · Tâche TASK-001 · livrée", self.body())
+        self.assertIn("1/2 tâches livrées", self.body())
+
+    def test_the_users_own_text_in_the_issue_is_kept(self):
+        self.start()
+        data = self.forge()
+        data["issues"]["1"]["body"] = "Le but, écrit à la main.\n\n" + data["issues"]["1"]["body"]
+        with open(self.db, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        self.task("TASK-001", "1")
+        self.cli("feature", "sync", "1")
+        self.assertTrue(self.body().startswith("Le but, écrit à la main."))
+        self.assertEqual(self.body().count(feature.START), 1)
+
+    def test_a_stacked_task_still_merges_into_its_feature(self):
+        self.start()
+        self.task("TASK-001", "1")
+        self.task("TASK-002", "1")
+        text = open(self.path("TASK-002-x.md"), encoding="utf-8").read().replace("depends_on: []", "depends_on: [TASK-001]")
+        with open(self.path("TASK-002-x.md"), "w", encoding="utf-8") as f:
+            f.write(text)
+        self.cli("start", "TASK-001")
+        sh(self.root, "git", "branch", "feat/task-001-x", "feature/1-ajouter-le-capteur")
+        self.assertEqual(self.cli("start", "TASK-002", "--from", "TASK-001"), 0, self.out)
+        self.assertIn("git checkout -b feat/task-002-x feat/task-001-x", self.out)
+        self.assertIn("stacked on TASK-001", self.out)
+        self.assertEqual(agentic.parse_task(self.path("TASK-002-x.md")).meta["base"], "feature/1-ajouter-le-capteur")
+
+    def test_a_small_feature_is_worked_on_its_own_branch(self):
+        self.start("Corriger le libellé", "--small")
+        self.task("TASK-001", "1")
+        self.assertEqual(self.cli("start", "TASK-001"), 0, self.out)
+        self.assertIn("git checkout feature/1-corriger-le-libelle", self.out)
+        sh(self.root, "git", "checkout", "-q", "feature/1-corriger-le-libelle")
+        tasks = agentic.load_tasks(self.path())
+        self.assertEqual(work.task_for_branch(tasks, "feature/1-corriger-le-libelle"), "TASK-001")
+        self.assertEqual(self.cli("verify"), 0, self.out)  # finds its task from the feature branch
+
+    def test_a_task_needs_a_feature_and_check_says_so(self):
+        self.task("TASK-001", "")
+        self.assertEqual(self.cli("check"), 1)
+        self.assertIn("no feature", self.out)
+        self.assertEqual(self.cli("start", "TASK-001"), 1)
+
+    def test_an_issue_left_behind_keeps_check_failing_until_synced(self):
+        self.start()
+        self.task("TASK-001", "1")
+        self.cli("feature", "sync", "1")
+        os.environ["AGENTIC_FAKE_FORGE_FAIL"] = "1"
+        self.assertEqual(self.cli("start", "TASK-001"), 0, self.out)  # the work is not stopped...
+        self.assertIn("not updated", self.err)  # ...but the miss is said
+        self.assertEqual(self.cli("check"), 1)
+        self.assertIn("agentic feature sync 1", self.out)
+        del os.environ["AGENTIC_FAKE_FORGE_FAIL"]
+        self.assertEqual(self.cli("feature", "sync", "1"), 0)
+        self.assertEqual(self.cli("check"), 0, self.out)
+
+    # ---- delivery ----------------------------------------------------------------------
+
+    def test_delivery_by_merge_request(self):
+        self.start()
+        self.task("TASK-001", "1")
+        self.assertEqual(self.cli("feature", "finish", "1"), 1)  # a task is not done
+        self.done("TASK-001")
+        self.assertEqual(self.cli("feature", "finish", "1"), 0, self.out + self.err)
+        self.assertEqual(self.cli("feature", "mr", "1"), 0, self.out + self.err)
+        mr = self.forge()["mrs"]["1"]
+        self.assertEqual((mr["source"], mr["target"]), ("feature/1-ajouter-le-capteur", "dev"))
+        self.assertIn("Closes #1", mr["body"])
+        self.assertIn("TASK-001", mr["body"])
+        self.assertIn("TASK-001.txt", sh(self.remote, "git", "ls-tree", "-r", "--name-only",
+                                         "feature/1-ajouter-le-capteur"))
+        self.assertEqual(self.cli("feature", "merge", "1"), 0, self.out + self.err)
+        self.assertEqual(self.forge()["mrs"]["1"]["state"], "merged")
+        self.assertIn("mergée", self.body())
+
+    def test_a_feature_behind_dev_is_not_proposed(self):
+        self.start()
+        self.task("TASK-001", "1")
+        self.done("TASK-001")
+        self.cli("feature", "finish", "1")
+        other = os.path.join(self.tmp, "colleague")
+        sh(self.tmp, "git", "clone", "-q", "-b", "dev", self.remote, other)
+        sh(other, "git", "-c", "user.email=c@example.invalid", "-c", "user.name=c", "commit", "-q",
+           "--allow-empty", "-m", "a colleague's feature")
+        sh(other, "git", "push", "-q", "origin", "dev")
+        self.assertEqual(self.cli("feature", "mr", "1"), 1)
+        self.assertIn("git merge origin/dev", self.err)
+
+    def test_a_red_clean_checkout_opens_no_merge_request(self):
+        self.cfg["check_command"] = f'"{PY}" -c "import os,sys; sys.exit(0 if os.path.exists(\'local-only.txt\') else 1)"'
+        self.write_cfg()
+        with open(os.path.join(self.root, "local-only.txt"), "w") as f:
+            f.write("only on this machine")  # makes the check pass here, not in a clone
+        self.start()
+        self.task("TASK-001", "1")
+        self.done("TASK-001")
+        self.cli("feature", "finish", "1")
+        self.assertEqual(self.cli("feature", "mr", "1"), 1)
+        self.assertIn("FAILED", self.out)
+        self.assertNotIn("mrs", {k for k, v in self.forge().items() if v})
+
+    def test_an_interface_change_waits_for_a_colleague(self):
+        self.start("Changer le protocole", "--interface")
+        self.task("TASK-001", "1")
+        self.done("TASK-001")
+        self.cli("feature", "finish", "1")
+        self.assertEqual(self.cli("feature", "mr", "1"), 0, self.out + self.err)
+        self.assertIn("colleague", self.out)
+        self.assertEqual(self.cli("feature", "merge", "1"), 1)
+        self.assertEqual(self.forge()["mrs"]["1"]["state"], "opened")
+
+    def test_a_branch_moved_after_its_verification_is_not_merged(self):
+        self.start()
+        self.task("TASK-001", "1")
+        self.done("TASK-001")
+        self.cli("feature", "finish", "1")
+        self.cli("feature", "mr", "1")
+        sh(self.root, "git", "checkout", "-q", "feature/1-ajouter-le-capteur")
+        sh(self.root, "git", "commit", "-q", "--allow-empty", "-m", "late change")
+        self.assertEqual(self.cli("feature", "merge", "1"), 1)
+        self.assertIn("agentic feature mr 1", self.err)
+
+    # ---- worktrees read the local files of the main checkout ---------------------------
+
+    def test_a_worktree_finds_the_config_and_tasks_of_the_main_checkout(self):
+        wt = os.path.join(self.tmp, "wt")
+        sh(self.root, "git", "worktree", "add", "-q", "-b", "other", wt)
+        self.assertFalse(os.path.exists(os.path.join(wt, ".claude")))
+        self.assertEqual(os.path.normcase(agentic.home(wt)), os.path.normcase(self.root))
+        self.assertEqual(agentic.load_config(wt)["workflow"], "features")
+        self.assertEqual(os.path.normcase(agentic.tasks_path(wt, self.cfg)), os.path.normcase(self.path()))
+
+    # ---- hooks -------------------------------------------------------------------------
+
+    def test_guard_dev_and_main_change_only_by_merge_request(self):
+        self.start()
+        integ, protected, free = guard_git.branch_rules(self.root, self.root)
+        self.assertEqual(integ, ("feature/1-ajouter-le-capteur",))
+        decide = lambda cmd, branch: guard_git.evaluate(cmd, branch, integ, protected, free)[0]
+        self.assertEqual(decide("git commit -m x", "dev"), "deny")
+        self.assertEqual(decide("git merge feat/task-001-x", "dev"), "deny")
+        self.assertEqual(decide("git push origin dev", "feat/task-001-x"), "deny")
+        self.assertEqual(decide("git push origin main", "feat/task-001-x"), "deny")
+        self.assertEqual(decide("git merge --no-ff feat/task-001-x", "feature/1-ajouter-le-capteur"), "ask")
+        self.assertEqual(decide("git push origin feature/1-ajouter-le-capteur", "feature/1-ajouter-le-capteur"), "allow")
+        self.assertEqual(decide("git commit -m x", "feat/task-001-x"), "allow")
+        self.assertEqual(decide("agentic feature merge 1", "dev"), "ask")
+
+    def test_branch_first_in_the_features_workflow(self):
+        self.start("Gros travail")
+        self.start("Petit travail", "--small")
+        self.task("TASK-001", "2")
+        features = feature.load(self.root, self.cfg)
+        tasks = agentic.load_tasks(self.path())
+        edit = lambda branch, rel="app.py": branch_first.decide(os.path.join(self.root, rel), self.root, branch,
+                                                                self.cfg, self.root, features, tasks)
+        self.assertIn("merge request", edit("dev"))
+        self.assertIn("merge request", edit("main"))
+        self.assertIn("feature #1", edit("feature/1-gros-travail"))
+        self.assertEqual(edit("dev", f"{TASKS}/TASK-001-x.md"), "")
+        self.assertEqual(edit("feat/task-009-y"), "")
+        self.assertIn("feature #2", edit("feature/2-petit-travail"))  # its task has not started
+        self.cli("start", "TASK-001")
+        tasks = agentic.load_tasks(self.path())
+        self.assertEqual(edit("feature/2-petit-travail"), "")
+        features["1"]["state"] = "finishing"
+        self.assertEqual(edit("feature/1-gros-travail"), "")
+
+    def test_the_runner_says_it_does_not_run_this_workflow_yet(self):
+        self.assertEqual(self.cli("run", "--once"), 1)
+        self.assertIn("features workflow", self.err)
+
+
+class Setup(unittest.TestCase):
+    def setUp(self):
+        self.root = os.path.realpath(tempfile.mkdtemp())
+        sh(self.root, "git", "init", "-q", "-b", "dev")
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def test_features_keep_agent_files_out_of_git(self):
+        import agentic_setup
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+            agentic_setup.main(self.root, ["--integration", "dev", "--check", "pytest -q", "--workflow", "features",
+                                           "--no-marketplace"])
+        with open(os.path.join(self.root, ".claude", "agentic.json"), encoding="utf-8") as f:
+            cfg = json.load(f)
+        self.assertEqual((cfg["workflow"], cfg["tasks_dir"]), ("features", TASKS))
+        with open(os.path.join(self.root, ".gitignore"), encoding="utf-8") as f:
+            ignore = f.read().split()
+        self.assertIn(".claude/", ignore)
+        self.assertIn("CLAUDE.md", ignore)
+        self.assertEqual(sh(self.root, "git", "status", "--porcelain"), "?? .gitignore")
+        self.assertNotIn("WARNING", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
