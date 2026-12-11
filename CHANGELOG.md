@@ -4,6 +4,13 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.7.2
+Runner : il relit `.claude/agentic.json` à chaque tour et à chaque merge, donc une commande
+d'installation ou de check corrigée sur la branche d'intégration s'applique sans le relancer.
+`claude` introuvable un instant (une mise à jour qui le remplace) : trois nouveaux essais à une
+minute d'intervalle avant de poser une question. `python -m venv .venv && …` ne recrée plus
+un venv qui existe : sous Windows, le Python du venv ne peut pas se remplacer lui-même.
+
 ## 0.7.1
 Mode `features`, après l'essai de la conformité : `agentic feature merge` refuse tant que la
 liste de vérification de la merge request a des cases non cochées (hors « après le merge » ;

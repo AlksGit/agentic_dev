@@ -159,6 +159,18 @@ def child_env(cwd, env=None):
     return env
 
 
+VENV_CREATE = re.compile(r"^\s*(python3?|py)\s+-m\s+venv\s+\.venv\s*&&\s*")
+
+
+def install_command(cmd, cwd):
+    """install_command as run in cwd. `python -m venv .venv && ...` skips the venv creation
+    when cwd/.venv exists: the venv's python comes first on the PATH, and re-creating a venv
+    from its own python fails on Windows (the running python.exe cannot be replaced)."""
+    if cmd and os.path.isdir(os.path.join(cwd, VENV)):
+        return VENV_CREATE.sub("", cmd, count=1)
+    return cmd
+
+
 def background(options=None):
     """Popen options that run a child, and everything it starts, below normal priority, so
     that test suites and agent sessions never take the machine from the user."""

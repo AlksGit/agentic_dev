@@ -338,6 +338,9 @@ class Session(threading.Thread):
             self.proc.terminate()
 
 
+START_RETRIES, START_DELAY = 3, 60  # claude not found: tries again before asking the user
+
+
 class Runner:
     def __init__(self, root, cfg, args, claude_cmd=None):
         self.root, self.cfg = root, cfg
@@ -668,10 +671,19 @@ class Runner:
             self.say(f"reprise : {t.title} ({branch}), le runner précédent s'était arrêté juste après l'avoir prise", t.id)
         self.save()
 
-    def install(self, cwd):
+    def cfg_at(self, cwd):
+        """The settings as cwd has them now. Read at every step and at every merge, so that a
+        fix of install_command or check_command merged on the integration branch applies
+        without restarting the runner."""
+        try:
+            return core.load_config(cwd)
+        except SystemExit:
+            return self.cfg
+
+    def install(self, cwd, cfg=None):
         """A fresh worktree has no dependencies: install_command puts them in (npm ci...)."""
-        cmd = self.cfg.get("install_command")
-        return work.run_shell(cmd, cwd) if cmd else (0, [])
+        cmd = (cfg or self.cfg).get("install_command")
+        return work.run_shell(work.install_command(cmd, cwd), cwd) if cmd else (0, [])
 
     def with_user(self, st, note):
         """The user's own words at validation travel with the next session."""
@@ -746,6 +758,8 @@ class Runner:
         else:
             outcome, rest = "failed", f"pas de ligne AGENTIC-RESULT ({s.subtype or 'fin inattendue'})"
         self.say(f"session {s.number} terminée : {outcome} · {s.turns} tours · {s.cost:.2f} $", tid)
+        if not s.error:
+            st.pop("start_failures", None)
         if outcome == "delivered":
             st["status"] = "deliver"
         elif outcome == "blocked":
@@ -767,6 +781,12 @@ class Runner:
                     "where it stopped. Commit each step that passes."))
             self.say(f"limite de {'tours' if limit == 'turns' else 'budget'} de la session atteinte"
                      f"{'' if moved else ', sans avancée'} : nouvelle session", tid)
+        elif rest.startswith("cannot start claude") and st.get("start_failures", 0) < START_RETRIES:
+            # claude missing for a moment (an update replacing it): try again, no question
+            st["start_failures"] = st.get("start_failures", 0) + 1
+            st.update(status="resume", retry_at=time.time() + START_DELAY, sessions=st["sessions"] - 1,
+                      stalled=max(0, st.get("stalled", 1) - 1))
+            self.say(f"{rest} : nouvel essai dans {START_DELAY} s ({st['start_failures']}/{START_RETRIES})", tid)
         else:
             st["last_failure"] = rest
             self.ask(tid, st, "E", f"{tid} : la session a échoué. Relancer ?",
@@ -876,12 +896,13 @@ class Runner:
             code, out = git(c, "merge", "--no-ff", "-q", "-m", f"Merge {tid}: {st['title']}", st["branch"])
             if code:
                 raise Abort(f"conflict: {tail(out, 4)}")
-            code, lines = self.install(c)
+            cfg = self.cfg_at(c)  # the merged branch may fix the commands themselves
+            code, lines = self.install(c, cfg)
             if code:
-                raise Abort(f"red: `{self.cfg['install_command']}` fails: {tail(chr(10).join(lines))}")
-            exclusive = self.cfg.get("exclusive_checks", True)
+                raise Abort(f"red: `{cfg['install_command']}` fails: {tail(chr(10).join(lines))}")
+            exclusive = cfg.get("exclusive_checks", True)
             with (work.CheckLock(c, say=lambda m: self.say(m, tid)) if exclusive else work._nothing()):
-                for cmd in (self.cfg.get("build_command"), self.cfg.get("check_command")):
+                for cmd in (cfg.get("build_command"), cfg.get("check_command")):
                     if cmd:
                         code, lines = work.run_shell(cmd, c)
                         if code:
@@ -926,6 +947,7 @@ class Runner:
                 acted = True
         self.refresh()
         self.sync_control()
+        self.cfg = self.cfg_at(self.control)
         tasks, queue = self.load(self.control)
         for tid, st in list(self.state["tasks"].items()):
             status = st.get("status")
@@ -944,7 +966,8 @@ class Runner:
                 if time.time() >= st.get("retry_at", 0):
                     self.merge(tid, st)
                     acted = True
-            if st.get("status") == "resume" and tid not in self.sessions and len(self.sessions) < self.parallel:
+            if st.get("status") == "resume" and tid not in self.sessions and len(self.sessions) < self.parallel \
+                    and time.time() >= st.get("retry_at", 0):
                 self.launch(tid, st)
                 acted = True
         self.save()
