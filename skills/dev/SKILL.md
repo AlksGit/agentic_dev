@@ -107,9 +107,13 @@ When `.claude/agentic.json` has `workflow: features` (rules in `task-format`):
   1. `agentic feature finish <n>`, then follow what it prints: merge the integration branch
      in, then on the feature branch the checklist items the author owns (version number,
      changelog line, README status table, technical docs), one commit each.
-  2. `agentic feature mr <n>`: a clean-checkout verification, then the merge request. Red:
-     fix on the feature branch, again.
-  3. Give the user the merge request link and the checklist lines left to them.
+  2. The repository's merge request template, filled in a file outside the repository: tick
+     only what you checked (linked issue, branch up to date, tests from a clean checkout,
+     no agent file in the diff); a "how to test" part gives only commands a colleague runs
+     without agentic. Then `agentic feature mr <n> --body <file>`: a clean-checkout
+     verification, then the merge request. Red: fix on the feature branch, again.
+  3. Give the user the merge request link and the boxes left to them: they tick them in the
+     merge request, or strike through those that do not apply. `merge` refuses before.
   4. Not an interface change: ask for the merge; with an explicit yes,
      `agentic feature merge <n>` (the guard asks again). An interface change: a colleague
      checks and merges; say so and stop.

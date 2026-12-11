@@ -4,6 +4,14 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.7.1
+Mode `features`, après l'essai de la conformité : `agentic feature merge` refuse tant que la
+liste de vérification de la merge request a des cases non cochées (hors « après le merge » ;
+une case sans objet se barre). Le dev remplit le modèle de merge request (`feature mr
+--body`), sans titre ajouté, et n'y coche que ce qu'il a vérifié. Les sections du README
+absentes ne sont plus un écart pour `agentic conformity` (une section sans objet se
+supprime). Le modèle d'issue est pris dans `conformity_template` tant que le dépôt n'en a pas.
+
 ## 0.7.0
 Mode `features`, installation et migration : `/agentic:init` et `/agentic:migrate` ne commitent
 plus rien, les fichiers agentic sont exclus localement (`.git/info/exclude`). Un projet en mode

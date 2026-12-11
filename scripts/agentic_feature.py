@@ -5,7 +5,7 @@
   agentic feature sync [N]               rewrite the tracking block of the issue(s)
   agentic feature set N [--small yes|no] [--interface yes|no]
   agentic feature finish N               all tasks done: prepare the delivery on the branch
-  agentic feature mr N                   clean verification, push, open the merge request
+  agentic feature mr N [--body FILE]     clean verification, push, open the merge request
   agentic feature merge N                merge the merge request (the user's go; never an interface change)
 
 A feature is one issue and one branch from the integration branch. A small feature is the
@@ -18,6 +18,9 @@ the merge request are shared.
 start: --body FILE is the issue's description (the repository's issue template, filled in);
 --issue N takes an issue that exists; --branch EXISTING adopts a branch already under way (an
 older workflow's): renamed to the feature branch and pushed, its old name left on the remote.
+mr: --body FILE is the repository's merge request template, filled in (its boxes ticked only for
+what was checked). merge refuses while a box of the merge request is unticked, except under an
+"after the merge" heading; a box that does not apply is ticked or struck through (~~text~~).
 """
 import hashlib
 import json
@@ -203,6 +206,11 @@ class Forge:
                        "-y", "--remove-source-branch")
         return self.number(out, "merge_requests"), out.strip().splitlines()[-1]
 
+    def mr_body(self, n):
+        if self.kind == "github":
+            return json.loads(self.run("pr", "view", str(n), "-R", self.repo, "--json", "body")).get("body") or ""
+        return json.loads(self.run("mr", "view", str(n), "-R", self.repo, "-F", "json")).get("description") or ""
+
     def issue_close(self, n):
         self.run("issue", "close", str(n), "-R", self.repo)
 
@@ -320,12 +328,31 @@ def yes(value):
     return str(value).strip().lower() in ("yes", "oui", "true", "1", "on")
 
 
-def issue_template(root):
-    """The repository's issue template for a feature, if it has one."""
-    for rel in (".gitlab/issue_templates/Feature.md", ".github/ISSUE_TEMPLATE/feature.md"):
-        if os.path.isfile(os.path.join(root, rel)):
-            return rel
+def issue_template(root, cfg=None):
+    """The issue template for a feature: the repository's, else its model's (before the
+    conformity feature brings it)."""
+    model = (cfg or {}).get("conformity_template") or ""
+    for base in (root, model):
+        for rel in (".gitlab/issue_templates/Feature.md", ".github/ISSUE_TEMPLATE/feature.md"):
+            if base and os.path.isfile(os.path.join(base, rel)):
+                return rel if base == root else os.path.normpath(os.path.join(base, rel))
     return ""
+
+
+AFTER_MERGE = re.compile(r"^#+.*\b(apr[eè]s (le )?merge|after (the )?merge)", re.I | re.M)
+
+
+def unticked(body):
+    """The boxes of a merge request left unticked, except those of an "after the merge" part."""
+    out, after = [], False
+    for line in (body or "").splitlines():
+        if line.lstrip().startswith("#"):
+            after = bool(AFTER_MERGE.match(line.strip()))
+            continue
+        m = re.match(r"\s*[-*] \[ \]\s*(.*)", line)
+        if m and not after and not m.group(1).strip().startswith("~~"):
+            out.append(m.group(1).strip())
+    return out
 
 
 def cmd_start(root, cfg, tasks, queue, args):
@@ -348,8 +375,8 @@ def cmd_start(root, cfg, tasks, queue, args):
         if flag(args, "--body"):
             with open(flag(args, "--body"), encoding="utf-8") as fh:
                 body = fh.read()
-        elif issue_template(root):
-            print(f"note: {issue_template(root)} exists: fill it in and pass it with --body next time")
+        elif issue_template(root, cfg):
+            print(f"note: {issue_template(root, cfg)} exists: fill it in and pass it with --body next time")
         number = forge.issue_create(title, with_block(body, render_block({"state": "open"}, [], {})))
     features = load(root, cfg)
     key = str(number)
@@ -525,9 +552,13 @@ def cmd_mr(root, cfg, tasks, queue, args):
     body = (f"Closes #{key}\n\n## Vérifié par agentic\n\n"
             f"- branche à jour avec `{integ}`\n- depuis un checkout propre, commit {sha} :\n{checked}\n\n"
             f"## Tâches livrées\n\n{done}\n")
-    template = mr_template(root)
-    if template:
-        body += f"\n## Liste de vérification\n\n{template}\n"
+    if flag(args, "--body"):
+        with open(flag(args, "--body"), encoding="utf-8") as fh:
+            template = fh.read().strip()
+    else:
+        template = mr_template(root)
+    if template:  # the template, filled in, as it is: its own headings
+        body += f"\n{template}\n"
     if f.get("interface"):
         body += "\n> Change une interface entre composants : vérification par un collègue avant le merge.\n"
     if f.get("mr"):  # already open: the push updated it, the new tip is verified
@@ -587,6 +618,11 @@ def cmd_merge(root, cfg, tasks, queue, args):
         raise SystemExit(f"agentic: {f['branch']} moved since its merge request was verified: "
                          f"agentic feature mr {key} verifies and pushes it again")
     forge = Forge(root, cfg)
+    left = unticked(forge.mr_body(f["mr"]))
+    if left:  # the author ticks the checklist before merging
+        shown = "\n".join(f"  - [ ] {item}" for item in left[:8]) + ("\n  ..." if len(left) > 8 else "")
+        raise SystemExit(f"agentic: {len(left)} box(es) of the merge request unticked:\n{shown}\n"
+                         f"Tick them in {f['mr_url']} (or strike through, ~~text~~, what does not apply), then again.")
     forge.mr_merge(f["mr"], sha)
     f["state"] = "merged"
     save(root, cfg, features)
