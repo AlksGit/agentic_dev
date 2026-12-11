@@ -136,6 +136,23 @@ rule landed somewhere, and in the same commit the hook and permission entries of
 copies, `settings.local.json` entries, memory notes and files outside this repository are
 listed for the user, who removes them; never from here.
 
+## Features workflow
+
+Ask the workflow with the integration branch (init's « Features workflow »). `features`: the
+integration branch changes only by merge request and agent files are never versioned, so:
+- No `chore/migrate-agentic` branch, no commit: rules go to the local `CLAUDE.md` and
+  `.claude/skills/`, tasks to the local `tasks_dir` (setup's default), the log to its local
+  path. Setup excludes them from git in this clone.
+- Step 4: an open item becomes `backlog`, with no feature yet; the PM groups the items into
+  features later. An item in progress on a branch that still exists becomes a feature, with
+  the user's OK: `agentic feature start "<titre>" --branch <its branch> [--small]` (the issue is
+  created, the branch renamed `feature/<n>-…` and pushed); its task gets `feature: <n>`.
+- Step 6: nothing is `git rm`-ed on the integration branch. The old agent files, the tasks and
+  logs that were tracked, and every tracked file git now ignores (setup lists them) are taken
+  out of git by a task of the conformity feature, with `git rm -r --cached`: they stay on disk.
+- Step 7: nothing to merge. `Suivant : /agentic:pm mise en conformité`, which frames that
+  feature with `agentic conformity`.
+
 ## 7. Report, then merge
 
 Commit each step separately. Report in a table: kept in the `CLAUDE.md`, domain skills

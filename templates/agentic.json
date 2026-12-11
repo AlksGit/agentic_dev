@@ -23,5 +23,6 @@
   "private_names": [],
   "forge": "",
   "forge_remote": "",
-  "feature_branch": "feature/{issue}-{slug}"
+  "feature_branch": "feature/{issue}-{slug}",
+  "conformity_template": ""
 }

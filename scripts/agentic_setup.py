@@ -7,11 +7,16 @@
                 [--skills django-web,embedded-stm32] [--design docs/design] [--hub pro|perso]
                 [--private-names "Client,Product"] [--ci github|gitlab|none] [--dry-run] [--marketplace|--no-marketplace]
                 [--workflow direct|features] [--forge gitlab|github] [--forge-remote NAME]
-                [--feature-branch "feature/{issue}-{slug}"]
+                [--feature-branch "feature/{issue}-{slug}"] [--template DIR]
 
 --workflow features: the integration branch changes only by merge request, one per feature;
 the agentic files (.claude/, CLAUDE.md, tasks, queue) stay out of git, and each feature's
-issue on the forge shows its tasks.
+issue on the forge shows its tasks. Nothing to commit: they are ignored in .git/info/exclude,
+local to this clone, since .gitignore itself changes only by merge request. A project set up
+in the direct workflow gets its tasks and decisions log copied under .claude/agentic/; the
+tracked originals and every tracked file git now ignores are listed, for the conformity
+feature to take out of git. --template: the model repository the project follows
+(`agentic conformity` compares the project with it).
 
 Already set up: --integration and --check are not needed; the config gets the settings a
 newer version added (with their defaults) and the options given, and keeps everything else.
@@ -88,7 +93,7 @@ OPTIONS = {"--integration": ("integration_branch", str), "--tasks-dir": ("tasks_
            "--issues": ("issue_host", str), "--issue-trusted": ("issue_trusted", as_names),
            "--private-names": ("private_names", as_names), "--level": ("autonomy_level", int),
            "--workflow": ("workflow", str), "--forge": ("forge", str), "--forge-remote": ("forge_remote", str),
-           "--feature-branch": ("feature_branch", str)}
+           "--feature-branch": ("feature_branch", str), "--template": ("conformity_template", str)}
 LOCAL = ".claude/agentic"  # where the features workflow keeps tasks and decisions, git-ignored
 
 
@@ -108,6 +113,17 @@ def plan(root, args):
         except ValueError as e:
             raise SystemExit(f"agentic setup: .claude/agentic.json is not valid JSON ({e}). Fix it by hand first.")
         merged = {**{k: v for k, v in template_cfg.items() if k not in current}, **current, **given(args)}
+        if merged.get("workflow") == "features" and current.get("workflow") != "features":
+            # switching from the direct workflow: tasks and log move to local files, copied
+            for key, rel, flag in (("tasks_dir", f"{LOCAL}/tasks", "--tasks-dir"),
+                                   ("decisions_log", f"{LOCAL}/decisions.md", "--decisions-log")):
+                old = current.get(key) or ""
+                if flag in args or not old or old.startswith(LOCAL):
+                    continue
+                merged[key] = rel
+                if os.path.exists(os.path.join(root, old)):
+                    copier = copy_tree if os.path.isdir(os.path.join(root, old)) else copy_file
+                    actions.append((rel, f"copy {old} ->", lambda p, src=os.path.join(root, old), c=copier: c(src, p)))
         for k, v in template_cfg.items():  # a new sub-setting (runner_budget...) reaches old projects too
             if isinstance(v, dict) and isinstance(merged.get(k), dict):
                 merged[k] = {**v, **merged[k]}
@@ -145,7 +161,7 @@ def plan(root, args):
     for rel, content in ((f"{tasks}/QUEUE.md", "# File de décisions\n"),
                          (f"{tasks}/done/.gitkeep", ""),
                          (log, "# Journal de décisions\n\nLe plus récent en haut.\n")):
-        if not os.path.exists(os.path.join(root, rel)):
+        if not os.path.exists(os.path.join(root, rel)) and not any(rel.startswith(a[0]) for a in actions):
             actions.append((rel, "create", lambda p, c=content: write_text(p, c)))
 
     ignore = os.path.join(root, ".gitignore")
@@ -154,10 +170,19 @@ def plan(root, args):
     want = []
     if ".venv" in (cfg.get("install_command") or "") and ".venv" not in lines:
         want.append(".venv/")
-    if cfg.get("workflow") == "features":  # agent files are never shared in the repository
-        ignored = ignored_paths(root, [".claude/agentic.json", "CLAUDE.md"])
+    features = cfg.get("workflow") == "features"
+    if features:  # agent files are never shared in the repository
+        ignored = ignored_paths(root, [".claude/agentic.json", "CLAUDE.md", ".venv/x"])
+        want = [line for line in want if ".venv/x" not in ignored]
         want += [line for line, rel in ((".claude/", ".claude/agentic.json"), ("CLAUDE.md", "CLAUDE.md"))
                  if rel not in ignored]
+        exclude = os.path.join(git_common_dir(root), "info", "exclude")
+        if want:  # local to this clone: .gitignore changes only by merge request
+            text = open(exclude, encoding="utf-8").read() if os.path.exists(exclude) else ""
+            new = (text.rstrip("\n") + "\n" if text else "") + "\n".join(want) + "\n"
+            actions.append((os.path.relpath(exclude, root).replace(os.sep, "/"), "exclude",
+                            lambda p, c=new: write_text(p, c)))
+            want = []
     if want:
         new = (text.rstrip("\n") + "\n" if text else "") + "\n".join(want) + "\n"
         actions.append((".gitignore", "append" if text else "create", lambda p, c=new: write_text(p, c)))
@@ -178,10 +203,46 @@ def plan(root, args):
         if not os.path.exists(path):
             text = open(os.path.join(TEMPLATES, src), encoding="utf-8").read()
             text = text.replace("{{CHECK}}", json.dumps(check)).replace("{{BRANCH}}", integration)
+            if features:  # a shared repository names the job, not the tool
+                text = text.replace("agentic-check", "check")
             actions.append((rel, "create", lambda p, c=text: write_text(p, c)))
-        elif "agentic-check" not in open(path, encoding="utf-8").read():
+        elif "check" not in open(path, encoding="utf-8").read():
             actions.append((rel, "exists: add the check by hand", None))
     return actions
+
+
+def copy_tree(src, dst):
+    shutil.copytree(src, dst, dirs_exist_ok=True)
+
+
+def copy_file(src, dst):
+    if not os.path.exists(dst):
+        shutil.copyfile(src, dst)
+
+
+def git_common_dir(root):
+    import subprocess
+    out = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=root, capture_output=True, text=True)
+    path = out.stdout.strip() or ".git"
+    return path if os.path.isabs(path) else os.path.join(root, path)
+
+
+def tracked_to_untrack(root, cfg_before):
+    """Tracked files git now ignores, plus the direct workflow's tracked tasks and log."""
+    import subprocess
+    def lines(*cmd):
+        out = subprocess.run(["git", *cmd], cwd=root, capture_output=True, text=True)
+        return [l for l in out.stdout.splitlines() if l.strip()]
+    old = [p for p in (cfg_before.get("tasks_dir"), cfg_before.get("decisions_log"))
+           if p and not p.startswith(LOCAL)]
+    found = lines("ls-files", "-ci", "--exclude-standard") + (lines("ls-files", "--", *old) if old else [])
+    tops = []
+    for f in dict.fromkeys(found):
+        top = next((p for p in old if f == p or f.startswith(p.rstrip("/") + "/")), None)
+        top = top or (".claude/" if f.startswith(".claude/") else f)
+        if top not in tops:
+            tops.append(top)
+    return tops
 
 
 def load_cfg(root):
@@ -214,6 +275,7 @@ def main(root, args):
     if "-h" in args or "--help" in args:
         print(__doc__.strip())
         return 0
+    before = load_cfg(root)
     actions = plan(root, args)
     if not actions:
         print("agentic setup: nothing to do, the project is already set up")
@@ -225,6 +287,10 @@ def main(root, args):
             writer(path)
     features = (given(args).get("workflow") or load_cfg(root).get("workflow")) == "features"
     if features:
+        untrack = tracked_to_untrack(root, before)
+        if untrack:
+            print("tracked, to take out of git in the conformity feature (git rm -r --cached keeps the "
+                  "files on disk; the copied task folder and log go for good): " + ", ".join(untrack))
         tasks = load_cfg_tasks(root, args)
         if tasks + "/QUEUE.md" not in ignored_paths(root, [tasks + "/QUEUE.md"]):
             print(f"WARNING: workflow features, but git tracks {tasks}/: task files would reach the "

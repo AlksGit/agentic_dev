@@ -59,6 +59,8 @@ def decide(file_path, root, branch, cfg, home=None, features=None, tasks=()):
         allowed.append(cfg["decisions_log"])
     if cfg.get("design_dir"):
         allowed.append(cfg["design_dir"])
+    if by_request:  # local agent files, never in a merge request
+        allowed += [".claude", "CLAUDE.md"]
     for rel in allowed:
         for base_dir in {root, home}:
             base = norm(os.path.join(base_dir, rel))
