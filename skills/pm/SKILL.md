@@ -56,7 +56,8 @@ Bringing a repository into line with its team's model (`/agentic:pm mise en conf
      screen);
   4. folders and templates of the model (`.gitlab/`, `docs/`, empty folders kept by
      `.gitkeep`); moving existing code into another folder is a question `D` first;
-  5. CI, when the user wants it: `agentic setup --ci <forge>` on the task branch.
+  5. CI (required): `agentic setup --ci <forge>` on the task branch, criterion: the merge
+     request's pipeline is green.
 - What only the user knows (version number, maintainer, state, deployment place) is a
   question `D`, never invented.
 - What agentic never does goes in the issue as a list for the user: renaming or protecting

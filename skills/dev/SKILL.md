@@ -41,6 +41,9 @@ Talk to the user in French, short; code, comments, identifiers and commits in En
   connus; `verified_against` gets the merge commit when the task closes.
 - A bug fixed, in a fix task or on the way, comes with the test that would have caught it,
   even a slower kind (end-to-end) when only that one can.
+- An existing test that fails is a regression to fix, never a test to delete, skip or
+  loosen. A test that is itself wrong: a `D` question first (runner: a `blocked` result).
+- The check command runs the whole suite, never only the tests of the change.
 - A change to what a user sees or does updates its user help or docs in the same commit.
 - Tests that need real hardware, a network service or a paid API stay out of the check
   command: a named target, run when the task asks for it.

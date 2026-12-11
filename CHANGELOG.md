@@ -4,6 +4,15 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.9.0
+CI et régressions. `agentic setup --ci` écrit une CI qui installe la chaîne d'outils de la
+stack (Python, STM32, Zephyr, nRF ; `--ci-stack` pour la choisir) et lance les commandes
+d'installation, de build et de check du projet. En mode `features`, la CI est exigée :
+`agentic feature merge` attend un pipeline vert sur le commit vérifié, et le runner patiente
+pendant que la CI tourne. `agentic conformity` signale un dépôt sans CI et une forge qui
+laisse merger un pipeline rouge. Le reviewer refuse un test existant supprimé ou affaibli sans
+ta décision.
+
 ## 0.8.0
 `agentic run` tourne en mode `features`. Il prend les tâches par numéro, toutes features
 confondues. Il merge chaque tâche dans sa branche de feature, la vérifie et la pousse, sans

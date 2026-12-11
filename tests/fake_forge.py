@@ -46,7 +46,14 @@ def main(argv):
         out = f"{base}/-/merge_requests/{n}\n" if kind == "gitlab" else f"{base}/pull/{n}\n"
     elif obj in ("mr", "pr") and verb == "view":
         mr = db["mrs"][args[2]]
-        out = json.dumps({("description" if kind == "gitlab" else "body"): mr["body"]})
+        status = mr.get("pipeline", "success")  # tests set "running", "failed" or "none"
+        if kind == "gitlab":
+            pipeline = None if status == "none" else {"status": status, "sha": mr.get("pipeline_sha", "")}
+            out = json.dumps({"description": mr["body"], "head_pipeline": pipeline})
+        else:
+            checks = [] if status == "none" else [{"conclusion": {"success": "SUCCESS", "failed": "FAILURE"}.get(status, ""),
+                                                   "status": "IN_PROGRESS"}]
+            out = json.dumps({"body": mr["body"], "statusCheckRollup": checks, "headRefOid": mr.get("pipeline_sha", "")})
     elif obj in ("mr", "pr") and verb == "edit":
         db["mrs"][args[2]]["body"] = opt(args, "-d", "--body", "-b")
     elif obj in ("mr", "pr") and verb == "merge":

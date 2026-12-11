@@ -159,7 +159,34 @@ class FeaturesRunner(Runner):
         self.save()
         return True
 
+    def merge_feature(self, tid, st):
+        """The user said merge: merged once the checklist is ticked and the CI is green. A CI
+        still running is waited for, a minute at a time; anything else is asked again."""
+        key = st["feature"]
+        code, out = cli(self.root, "feature", "merge", key)
+        f = self.features()[key]
+        if code and "still running" in out:
+            if not st.get("retry_at"):
+                self.say("merge accepté, en attente de la CI de la merge request", tid)
+            st.update(status="merging", retry_at=time.time() + 60)
+        elif code:
+            st.pop("retry_at", None)
+            self.say(f"merge pas encore possible : {one_line(out, 120)}", tid)
+            self.ask_merge(tid, st, f, tail(out, 4))
+        else:
+            st.pop("retry_at", None)
+            st.update(status="merged", merged=stamp())
+            self.emit("task_merged", tid, branch=f["branch"], into=f["base"])
+            self.say(f"feature #{key} mergée dans {f['base']}, issue fermée ✓", tid)
+
     def merge(self, tid, st):
+        if st.get("delivery"):
+            if time.time() >= st.get("retry_at", 0):
+                self.merge_feature(tid, st)
+            return
+        self.merge_task(tid, st)
+
+    def merge_task(self, tid, st):
         """Into the feature branch, never the integration branch: a big feature's task is
         merged in the feature's control worktree, checked there, pushed, then the local
         branch follows; a small feature's task is pushed as it is."""
@@ -356,16 +383,7 @@ class FeaturesRunner(Runner):
         self.emit("answer", tid, id=qid, answer=answer)
         self.say(f"{qid} répondue : {answer}", tid)
         if kind == "merge_request" and yes:
-            key = st["feature"]
-            code, out = cli(self.root, "feature", "merge", key)
-            f = self.features()[key]
-            if code:
-                self.say(f"merge pas encore possible : {one_line(out, 120)}", tid)
-                self.ask_merge(tid, st, f, tail(out, 4))
-            else:
-                st.update(status="merged", merged=stamp())
-                self.emit("task_merged", tid, branch=f["branch"], into=f["base"])
-                self.say(f"feature #{key} mergée dans {f['base']}, issue fermée ✓", tid)
+            self.merge_feature(tid, st)
         elif kind == "merge_request":
             st["status"] = "handed"
             self.say(f"rendue : agentic feature merge {st['feature']} quand tu veux", tid)

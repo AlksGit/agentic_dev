@@ -20,7 +20,8 @@ start: --body FILE is the issue's description (the repository's issue template, 
 older workflow's): renamed to the feature branch and pushed, its old name left on the remote.
 mr: --body FILE is the repository's merge request template, filled in (its boxes ticked only for
 what was checked). merge refuses while a box of the merge request is unticked, except under an
-"after the merge" heading; a box that does not apply is ticked or struck through (~~text~~).
+"after the merge" heading; a box that does not apply is ticked or struck through (~~text~~). It
+also refuses until the forge's CI passed on the verified commit (ci_required, true by default).
 """
 import hashlib
 import json
@@ -210,6 +211,44 @@ class Forge:
         if self.kind == "github":
             return json.loads(self.run("pr", "view", str(n), "-R", self.repo, "--json", "body")).get("body") or ""
         return json.loads(self.run("mr", "view", str(n), "-R", self.repo, "-F", "json")).get("description") or ""
+
+    def mr_pipeline(self, n):
+        """(status, sha) of the merge request's CI: success, running, failed, or none."""
+        if self.kind == "github":
+            data = json.loads(self.run("pr", "view", str(n), "-R", self.repo, "--json",
+                                       "statusCheckRollup,headRefOid"))
+            checks = data.get("statusCheckRollup") or []
+            states = [(c.get("conclusion") or c.get("state") or c.get("status") or "").upper() for c in checks]
+            if not states:
+                return "none", data.get("headRefOid", "")
+            if any(s in ("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED") for s in states):
+                return "failed", data.get("headRefOid", "")
+            if all(s in ("SUCCESS", "NEUTRAL", "SKIPPED") for s in states):
+                return "success", data.get("headRefOid", "")
+            return "running", data.get("headRefOid", "")
+        data = json.loads(self.run("mr", "view", str(n), "-R", self.repo, "-F", "json"))
+        pipeline = data.get("head_pipeline") or data.get("pipeline") or {}
+        status = (pipeline.get("status") or "none").lower()
+        if status in ("failed", "canceled", "canceling"):
+            status = "failed"
+        elif status not in ("success", "none", "skipped"):
+            status = "running"
+        return ("none" if status == "skipped" else status), pipeline.get("sha") or ""
+
+    def merge_needs_pipeline(self):
+        """Whether the forge refuses a merge whose pipeline failed (GitLab project setting),
+        None when it cannot be read."""
+        if self.kind != "gitlab":
+            return None
+        m = re.match(r"^(?:\w+://)?(?:[^@/]+@)?([^/:]+)[:/](.+?)(?:\.git)?/?$", self.url)
+        if not m:
+            return None
+        from urllib.parse import quote
+        try:
+            data = json.loads(self.run("api", "--hostname", m.group(1), f"projects/{quote(m.group(2), safe='')}"))
+        except (SystemExit, ValueError):
+            return None
+        return bool(data.get("only_allow_merge_if_pipeline_succeeds"))
 
     def issue_close(self, n):
         self.run("issue", "close", str(n), "-R", self.repo)
@@ -623,6 +662,16 @@ def cmd_merge(root, cfg, tasks, queue, args):
         shown = "\n".join(f"  - [ ] {item}" for item in left[:8]) + ("\n  ..." if len(left) > 8 else "")
         raise SystemExit(f"agentic: {len(left)} box(es) of the merge request unticked:\n{shown}\n"
                          f"Tick them in {f['mr_url']} (or strike through, ~~text~~, what does not apply), then again.")
+    if cfg.get("ci_required", True):
+        status, tested = forge.mr_pipeline(f["mr"])
+        if tested and not sha.startswith(tested) and not tested.startswith(sha):
+            status = "running"  # the pipeline shown is an older commit's: the new one is coming
+        if status != "success":
+            why = {"none": "no CI ran for it: the repository needs a CI file (agentic setup --ci <forge>), "
+                           "which the conformity feature brings",
+                   "running": "its CI is still running: merge once it is green",
+                   "failed": "its CI failed: fix it on the branch, then agentic feature mr again"}[status]
+            raise SystemExit(f"agentic: merge request of #{key} not merged: {why} ({f['mr_url']})")
     forge.mr_merge(f["mr"], sha)
     f["state"] = "merged"
     save(root, cfg, features)

@@ -50,7 +50,12 @@ Round 3, only when relevant: several people (shared remote), issues, preview.
   stays out of it. A project with no code yet: the command the stack will use.
 - Build command (`--build`), when building is a separate step the check does not do
   (`west build`, `cmake --build`, a firmware image): it runs before the check.
-- CI: only if there is a remote. GitHub Actions or GitLab CI according to the remote, or none.
+- CI: only if there is a remote; GitHub Actions or GitLab CI according to the remote.
+  Recommended in the direct workflow, required in the features workflow (a feature merges
+  only once its CI is green). Setup writes a file that installs the stack's toolchain and runs
+  the install, build and check commands; the stack is guessed from the domain skills and the
+  repository, or given (`--ci-stack python|stm32|zephyr|nrf|generic`). Show the file: a
+  command that only works on Windows has to change for the CI's Linux.
 - Autonomy level: 1 (recommended: you validate framing, human criteria and merges), 0, or 2.
 - Several people with their own agents on this repository: the remote they share
   (`--shared-remote origin`). Claims are then pushed there, so two runners never take the same
@@ -117,7 +122,9 @@ feature) ? ». Yes: `features` (recommended for pro), and in place of the matchi
 4. Setup: `--workflow features --forge <gitlab|github> --forge-remote <name> --integration
    <b> --template <folder>`, without `--ci`, `--shared-remote`, `--state-remote`. Setup writes
    only files git ignores, through `.git/info/exclude`, local to this clone: nothing to commit,
-   so skip steps 3.1, 3.2 and 3.6. CI, if wanted, is a task of the conformity feature.
+   so skip steps 3.1, 3.2 and 3.6. The CI file is versioned: it is a task of the conformity
+   feature, which `agentic conformity` lists, with the forge setting that refuses a merge
+   whose pipeline failed (the maintainer's).
 5. `agentic conformity` (with a model) and setup's `tracked, to take out of git` line say what
    the repository lacks. Something listed: the next step is the conformity feature,
    `/agentic:pm mise en conformité`, which frames it; never create the feature here.

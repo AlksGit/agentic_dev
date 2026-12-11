@@ -293,6 +293,31 @@ class Features(FeaturesBase):
         # closed by agentic: "Closes #1" acts only when dev is the forge's default branch
         self.assertEqual(self.forge()["issues"]["1"]["state"], "closed")
 
+    def test_a_feature_merges_only_once_its_ci_is_green(self):
+        self.start()
+        self.task("TASK-001", "1")
+        self.done("TASK-001")
+        self.assertEqual(self.cli("feature", "finish", "1"), 0, self.out + self.err)
+        self.assertEqual(self.cli("feature", "mr", "1"), 0, self.out + self.err)
+
+        def pipeline(status, sha=""):
+            db = self.forge()
+            db["mrs"]["1"].update(pipeline=status, pipeline_sha=sha)
+            with open(self.db, "w", encoding="utf-8") as f:
+                json.dump(db, f)
+
+        for status, why in (("none", "needs a CI file"), ("running", "still running"), ("failed", "CI failed")):
+            pipeline(status)
+            self.assertEqual(self.cli("feature", "merge", "1"), 1)
+            self.assertIn(why, self.err)
+        pipeline("success", "0" * 40)  # green, but for an older commit
+        self.assertEqual(self.cli("feature", "merge", "1"), 1)
+        self.assertIn("still running", self.err)
+        sha = sh(self.root, "git", "rev-parse", "feature/1-ajouter-le-capteur")
+        pipeline("success", sha)
+        self.assertEqual(self.cli("feature", "merge", "1"), 0, self.out + self.err)
+        self.assertEqual(self.forge()["mrs"]["1"]["state"], "merged")
+
     def test_a_feature_behind_dev_is_not_proposed(self):
         self.start()
         self.task("TASK-001", "1")
@@ -505,7 +530,24 @@ class Runner(FeaturesBase):
         db["mrs"]["1"]["body"] = db["mrs"]["1"]["body"].replace("- [ ] Version", "- [x] Version")
         with open(self.db, "w", encoding="utf-8") as f:
             json.dump(db, f)
+        db["mrs"]["1"]["pipeline"] = "running"
+        with open(self.db, "w", encoding="utf-8") as f:
+            json.dump(db, f)
         self.assertEqual(self.cli("answer", "M2", "Liste cochée, merger"), 0, self.out + self.err)
+        state = self.run_once()
+        self.assertEqual(state["F1"]["status"], "merging", self.log)  # waits, asks nothing
+        self.assertIn("en attente de la CI", self.log)
+        db = self.forge()
+        db["mrs"]["1"]["pipeline"] = "success"
+        with open(self.db, "w", encoding="utf-8") as f:
+            json.dump(db, f)
+        import agentic_run
+        path = os.path.join(agentic_run.runner_dir(self.root), "state.json")
+        with open(path, encoding="utf-8") as f:
+            saved = json.load(f)
+        saved["tasks"]["F1"]["retry_at"] = 0  # the minute has passed
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(saved, f)
         state = self.run_once()
         self.assertEqual(state["F1"]["status"], "merged", self.log)
         self.assertEqual(self.forge()["mrs"]["1"]["state"], "merged")
@@ -578,6 +620,47 @@ class Setup(unittest.TestCase):
         self.assertIn("CLAUDE.md", out)
         # dev: only the tracked config, which the conformity feature takes out of git
         self.assertEqual(sh(self.root, "git", "status", "--porcelain"), "M .claude/agentic.json")
+
+
+class CI(unittest.TestCase):
+    def setUp(self):
+        self.root = os.path.realpath(tempfile.mkdtemp())
+        self.cfg = {"integration_branch": "dev", "install_command": "python -m venv .venv && python -m pip install -e .",
+                    "build_command": "cmake --build build", "check_command": "python -m pytest -q"}
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def test_the_stack_is_guessed_from_skills_and_files(self):
+        import agentic_ci
+        self.assertEqual(agentic_ci.detect({"domain_skills": ["embedded-stm32"]}, self.root), "stm32")
+        self.assertEqual(agentic_ci.detect({}, self.root), "generic")
+        with open(os.path.join(self.root, "pyproject.toml"), "w") as f:
+            f.write("")
+        self.assertEqual(agentic_ci.detect({}, self.root), "python")
+        with open(os.path.join(self.root, "west.yml"), "w") as f:
+            f.write("manifest:\n  projects:\n    - name: sdk-nrf\n      revision: v3.2.1\n")
+        self.assertEqual(agentic_ci.detect({}, self.root), "nrf")
+        self.assertEqual(agentic_ci.image("nrf", self.root)[0], "ghcr.io/nrfconnect/sdk-nrf-toolchain:v3.2.1")
+
+    def test_the_ci_runs_the_projects_own_commands_with_its_toolchain(self):
+        import agentic_ci
+        rel, text, _ = agentic_ci.ci_file("gitlab", self.cfg, self.root, "stm32")
+        self.assertEqual(rel, ".gitlab-ci.yml")
+        self.assertIn("gcc-arm-none-eabi", text)
+        for cmd in ('"cmake --build build"', '"python -m pytest -q"'):
+            self.assertIn(cmd, text)
+        self.assertLess(text.index("cmake --build"), text.index("pytest"))  # build, then check
+        self.assertIn("$CI_OPEN_MERGE_REQUESTS", text)  # one pipeline per push
+        self.assertNotIn("agentic", text)  # a shared repository names no tool
+        _, text, _ = agentic_ci.ci_file("github", self.cfg, self.root, "zephyr")
+        self.assertIn("container: ghcr.io/zephyrproject-rtos/ci:", text)
+        self.assertIn("shell: bash", text)
+        _, text, warning = agentic_ci.ci_file("gitlab", self.cfg, self.root, "nrf")
+        self.assertIn("vX.Y.Z", text)
+        self.assertIn("SDK version", warning)
+        with self.assertRaises(SystemExit):
+            agentic_ci.ci_file("gitlab", self.cfg, self.root, "cobol")
 
 
 class Conformity(unittest.TestCase):
