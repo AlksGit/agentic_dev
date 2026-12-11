@@ -124,7 +124,8 @@ review accepted; Livré filled (commits, evidence, deviations).
 
 - Prefixes: `D` design decision, `V` human AC to observe, `E` escalation (two review
   refusals, budget spent, a rule that blocks), `I` an answer the runner drafted for an issue
-  assigned to the user (`débloque : issue #<n>`), to post or not.
+  assigned to the user (`débloque : issue #<n>`), to post or not, `M` a feature's merge
+  request opened by the runner, to merge once the user ticked its checklist.
 - Self-contained: someone must be able to answer without opening a task.
 - A question blocks only the tasks that list it in `blocked_on`.
 - Only sessions on the main checkout write here. A session in a worktree returns its question

@@ -36,9 +36,10 @@ If `.claude/agentic.json` exists, read `tasks_dir` from it, then look at that fo
 - unanswered entries in `QUEUE.md` → suggest `/agentic:decide` and say how many;
 - a task `in-progress` on the current branch → `/agentic:dev <id>`;
 - several tasks `ready` → the runner (`agentic run --how`); one → `/agentic:dev <id>`. With
-  `workflow: features` the runner does not run yet: always `/agentic:dev <id>`;
-- `workflow: features` and a feature whose tasks are all done (`agentic feature list`) →
-  `/agentic:dev`, to deliver it;
+  `workflow: features` the runner also prepares each finished feature's merge request and
+  asks before merging it (an `M` question);
+- `workflow: features`, no runner, and a feature whose tasks are all done (`agentic feature
+  list`) → `/agentic:dev`, to deliver it;
 - otherwise → `/agentic:pm`.
 
 If the file does not exist → `/agentic:init`.

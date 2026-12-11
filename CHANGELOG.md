@@ -4,6 +4,13 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.8.0
+`agentic run` tourne en mode `features`. Il prend les tâches par numéro, toutes features
+confondues. Il merge chaque tâche dans sa branche de feature, la vérifie et la pousse, sans
+jamais toucher à l'intégration ni à `main`. Quand toutes les tâches d'une feature sont
+livrées, une session prépare la livraison et le runner ouvre la merge request. Puis il pose
+une question `M` : tu coches la liste dans la merge request, et il merge après ta réponse.
+
 ## 0.7.2
 Runner : il relit `.claude/agentic.json` à chaque tour et à chaque merge, donc une commande
 d'installation ou de check corrigée sur la branche d'intégration s'applique sans le relancer.

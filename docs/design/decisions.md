@@ -3,6 +3,26 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-040 · Le runner en mode features : des tâches jusqu'à la merge request — acceptée
+- **Contexte** : en mode features, rien ne se commite sur l'intégration, les tâches sont
+  locales, et une tâche se merge dans sa branche de feature. Le runner ne tournait pas dans ce
+  mode : chaque tâche se faisait à la main.
+- **Alternatives** : le runner s'arrête quand toutes les tâches d'une feature sont livrées et
+  laisse la livraison à l'utilisateur ; une seule tâche par feature à la fois ; finir les
+  features commencées avant d'en prendre d'autres.
+- **Justification** : la prise, les questions et la clôture écrivent les fichiers locaux, sans
+  commit. Une tâche d'une grosse feature a sa branche depuis la branche de feature, et se merge
+  dans un worktree de contrôle propre à la feature, vérifié, poussé sur la forge, puis la
+  branche locale suit ; une tâche d'une petite feature travaille sur la branche de feature et
+  se pousse telle quelle. Les fichiers d'agents non versionnés (`CLAUDE.md`, réglages, skills
+  du projet) sont copiés dans chaque worktree. Toutes les tâches d'une feature livrées : une
+  session prépare la livraison (merge de l'intégration, points de l'auteur, modèle de merge
+  request rempli), le runner ouvre la merge request et pose une question `M` ; le merge suit la
+  réponse, refusé tant que la liste n'est pas cochée, et jamais pour un changement
+  d'interface. Les tâches se prennent par numéro, `runner_parallel` sessions en tout, comme en
+  mode direct : un conflit au merge revient à la session.
+- **Réversibilité** : haute (une sous-classe du runner, choisie par `workflow`).
+
 ## D-039 · Installer et migrer en mode features : rien à commiter, une feature de conformité — acceptée
 - **Contexte** : en mode features, init et migrate ne peuvent plus commiter sur la branche
   d'intégration. Les équipes qui imposent ce mode imposent aussi un modèle de dépôt (README,
