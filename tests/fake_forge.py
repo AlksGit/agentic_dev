@@ -44,6 +44,11 @@ def main(argv):
         db["mrs"][n] = {"source": opt(args, "-s" if gitlab else "--head"), "target": opt(args, "-b" if gitlab else "--base"),
                         "title": opt(args, "-t"), "body": opt(args, "-d" if gitlab else "-b"), "state": "opened"}
         out = f"{base}/-/merge_requests/{n}\n" if kind == "gitlab" else f"{base}/pull/{n}\n"
+    elif obj in ("mr", "pr") and verb == "view":
+        mr = db["mrs"][args[2]]
+        out = json.dumps({("description" if kind == "gitlab" else "body"): mr["body"]})
+    elif obj in ("mr", "pr") and verb == "edit":
+        db["mrs"][args[2]]["body"] = opt(args, "-d", "--body", "-b")
     elif obj in ("mr", "pr") and verb == "merge":
         mr = db["mrs"][args[2]]
         mr["state"], mr["sha"] = "merged", opt(args, "--sha", "--match-head-commit")

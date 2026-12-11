@@ -6,7 +6,8 @@ DIR, or the `conformity_template` setting: a folder holding the model repository
 a team's project template, the folder of the project's kind). Reads only. Lists, for the PM to
 frame the conformity feature:
 - files and folders of the model missing here (a folder kept by a .gitkeep counts as a folder);
-- `## ` sections of the model's README.md and docs/README.md missing from this project's;
+- `## ` sections of the model's README.md and docs/README.md missing from this project's, for
+  information only (a section that does not apply is left out);
 - lines of the model's .gitignore missing from this project's;
 - tracked files the model's .gitignore ignores (agent files, generated files): names only,
   never opened.
@@ -18,6 +19,7 @@ import subprocess
 import sys
 
 DOCS = ("README.md", os.path.join("docs", "README.md"))
+NOTE = "README sections of the model not here (information: a section that does not apply is left out)"
 
 
 def model_paths(model):
@@ -76,7 +78,7 @@ def compare(root, model):
         tracked = [l for l in out.stdout.splitlines() if l.strip()]
     return [(title, items) for title, items in (
         ("missing (from the model)", missing),
-        ("README sections missing", sections),
+        (NOTE, sections),
         (".gitignore lines missing", ignores),
         ("tracked, ignored by the model (git rm --cached keeps them on disk)", tracked)) if items]
 
@@ -96,7 +98,11 @@ def main(root, cfg, args):
     if not os.path.isdir(model):
         raise SystemExit(f"agentic conformity: {model} is not a folder")
     diff = compare(root, model)
-    if not diff:
+    if not [title for title, _ in diff if title != NOTE]:
+        for title, items in diff:
+            print(f"{title} ({len(items)}):")
+            for item in items:
+                print(f"  {item}")
         print(f"conformity: the project follows {model}")
         return 0
     print(f"conformity: compared with {model}")

@@ -259,8 +259,14 @@ class Features(unittest.TestCase):
         self.assertEqual(self.cli("feature", "finish", "1"), 1)  # a task is not done
         self.done("TASK-001")
         self.assertEqual(self.cli("feature", "finish", "1"), 0, self.out + self.err)
-        self.assertEqual(self.cli("feature", "mr", "1"), 0, self.out + self.err)
+        checklist = os.path.join(self.tmp, "mr.md")
+        with open(checklist, "w", encoding="utf-8") as f:
+            f.write("## Forme\n\n- [x] Issue liée\n- [ ] Tests faits\n- [ ] ~~Hardware : BOM~~\n\n"
+                    "## Après le merge\n\n- [ ] La branche est supprimée\n")
+        self.assertEqual(self.cli("feature", "mr", "1", "--body", checklist), 0, self.out + self.err)
         mr = self.forge()["mrs"]["1"]
+        self.assertIn("## Forme", mr["body"])
+        self.assertNotIn("Liste de vérification", mr["body"])
         self.assertEqual((mr["source"], mr["target"]), ("feature/1-ajouter-le-capteur", "dev"))
         self.assertIn("Closes #1", mr["body"])
         self.assertIn("TASK-001", mr["body"])
@@ -268,6 +274,14 @@ class Features(unittest.TestCase):
                                          "feature/1-ajouter-le-capteur"))
         # the forge merges: the fake one does not touch git, so play its part on the remote
         sh(self.root, "git", "push", "-q", "origin", "feature/1-ajouter-le-capteur:dev")
+        self.assertEqual(self.cli("feature", "merge", "1"), 1)  # the author has not ticked the list
+        self.assertIn("Tests faits", self.err)
+        self.assertNotIn("BOM", self.err)
+        self.assertNotIn("supprimée", self.err)
+        db = self.forge()
+        db["mrs"]["1"]["body"] = db["mrs"]["1"]["body"].replace("- [ ] Tests faits", "- [x] Tests faits")
+        with open(self.db, "w", encoding="utf-8") as f:
+            json.dump(db, f)
         self.assertEqual(self.cli("feature", "merge", "1"), 0, self.out + self.err)
         self.assertEqual(self.forge()["mrs"]["1"]["state"], "merged")
         self.assertEqual(sh(self.root, "git", "rev-parse", "--abbrev-ref", "HEAD"), "dev")
@@ -342,6 +356,19 @@ class Features(unittest.TestCase):
         self.task("TASK-003", "1")  # written by hand, not synced yet
         self.cli("export")
         self.assertFalse(json.loads(self.out)["features"][0]["issue_up_to_date"])
+
+    def test_the_issue_template_of_the_model_until_the_repository_has_one(self):
+        model = os.path.join(self.tmp, "model")
+        os.makedirs(os.path.join(model, ".gitlab", "issue_templates"))
+        with open(os.path.join(model, ".gitlab", "issue_templates", "Feature.md"), "w") as f:
+            f.write("## But\n")
+        self.assertEqual(feature.issue_template(self.root, {"conformity_template": model}),
+                         os.path.join(model, ".gitlab", "issue_templates", "Feature.md"))
+        os.makedirs(os.path.join(self.root, ".gitlab", "issue_templates"))
+        with open(os.path.join(self.root, ".gitlab", "issue_templates", "Feature.md"), "w") as f:
+            f.write("## But\n")
+        self.assertEqual(feature.issue_template(self.root, {"conformity_template": model}),
+                         ".gitlab/issue_templates/Feature.md")
 
     def test_the_issue_number_of_any_gitlab_answer(self):
         self.assertEqual(feature.Forge.number("https://git.example.org/team/app/-/work_items/7\n",
@@ -494,13 +521,24 @@ class Conformity(unittest.TestCase):
         import agentic_conformity
         diff = dict(agentic_conformity.compare(self.root, self.model))
         self.assertEqual(diff["missing (from the model)"], ["CHANGELOG.md", ".gitlab/merge_request_templates/Default.md"])
-        self.assertEqual(diff["README sections missing"], ["README.md: État"])
+        self.assertEqual(diff[agentic_conformity.NOTE], ["README.md: État"])  # information only
         self.assertEqual(diff[".gitignore lines missing"], [".claude/", "CLAUDE.md"])
         self.assertEqual([v for k, v in diff.items() if k.startswith("tracked")], [["CLAUDE.md"]])
 
     def test_a_project_that_follows_its_model(self):
         import agentic_conformity
         self.assertEqual(agentic_conformity.compare(self.model, self.model), [])
+
+    def test_a_readme_section_that_does_not_apply_is_no_gap(self):
+        import agentic_conformity
+        project = os.path.join(self.tmp, "project")
+        shutil.copytree(self.model, project)
+        with open(os.path.join(project, "README.md"), "w", encoding="utf-8") as f:
+            f.write("# Y\n## Tests\n")  # no state section: it does not apply here
+        with redirect_stdout(io.StringIO()) as out:
+            code = agentic_conformity.main(project, {}, [self.model])
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("État", out.getvalue())
 
 
 if __name__ == "__main__":

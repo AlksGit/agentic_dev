@@ -1,6 +1,6 @@
 {
   "name": "agentic",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Agent system for Claude Code: PM, dev, review and status roles, a task cycle with acceptance criteria, a decision queue, and git guards.",
   "repository": "https://github.com/AlksGit/agentic_dev",
   "license": "UNLICENSED"

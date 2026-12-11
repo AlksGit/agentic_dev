@@ -38,8 +38,9 @@ When `.claude/agentic.json` has `workflow: features` (rules in `task-format`):
 - `--interface` when it changes an interface between components; found later:
   `agentic feature set <n> --interface yes`.
 - At freeze, commit nothing: run `agentic feature sync <n>` for each feature touched.
-- The repository has an issue template (`.gitlab/issue_templates/Feature.md`…): fill it in
-  from the framing, in a file outside the repository, and pass it with `--body <file>`.
+- An issue template, the repository's (`.gitlab/issue_templates/Feature.md`…) or, before it
+  has one, its model's (`conformity_template`): fill it in from the framing, in a file
+  outside the repository, and pass it with `--body <file>`. Keep none of its instructions.
 
 ### Conformity feature
 
