@@ -211,6 +211,37 @@ class Fixes(RunnerTest):
         state = self.run_once("--level", "2")
         self.assertEqual(state["TASK-001"]["status"], "merged", self.out)
 
+    def test_a_fixed_command_applies_without_restarting_the_runner(self):
+        stale = agentic.load_config(self.root)  # what the runner read when it started
+        marker = "python -c \"import os,sys; sys.exit(not os.path.exists('installed.txt'))\""
+        self.configure(install_command="python -c \"open('installed.txt', 'w').write('x')\"",
+                       check_command=marker)  # fixed since, on the integration branch
+        self.task("001")
+        self.commit()
+        with redirect_stdout(io.StringIO()) as buf:
+            agentic_run.Runner(self.root, stale, ["--once", "--level", "2"], claude_cmd=FAKE).run()
+        state = agentic_run.load_state(self.root)["tasks"]
+        self.assertEqual(state["TASK-001"]["status"], "merged", buf.getvalue())
+
+    def test_claude_missing_for_a_moment_is_tried_again_before_asking(self):
+        self.task("001")
+        self.commit()
+        cfg = agentic.load_config(self.root)
+        missing = [os.path.join(self.root, "no-such-claude.exe")]
+        with redirect_stdout(io.StringIO()) as buf:
+            agentic_run.Runner(self.root, cfg, ["--once", "--level", "2"], claude_cmd=missing).run()
+        st = agentic_run.load_state(self.root)["tasks"]["TASK-001"]
+        self.assertEqual((st["status"], st["start_failures"], st["sessions"]), ("resume", 1, 0), buf.getvalue())
+        self.assertNotIn("## E", self.read("tasks/QUEUE.md"))
+
+    def test_an_existing_venv_is_not_created_again(self):
+        import agentic_work
+        cmd = 'python -m venv .venv && python -m pip install -e ".[dev]"'
+        self.assertEqual(agentic_work.install_command(cmd, self.root), cmd)  # no venv yet: created
+        os.makedirs(os.path.join(self.root, ".venv"))
+        self.assertEqual(agentic_work.install_command(cmd, self.root), 'python -m pip install -e ".[dev]"')
+        self.assertEqual(agentic_work.install_command("npm ci", self.root), "npm ci")
+
 
 class Chaining(RunnerTest):
     def test_delivers_one_task_then_the_one_that_depends_on_it(self):

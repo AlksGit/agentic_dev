@@ -57,7 +57,7 @@ def reset_worktree(root, path, integration):
 
 def render(cwd, cfg):
     """install_command then preview_command, in cwd. Returns (ok, last lines)."""
-    for cmd in (cfg.get("install_command"), cfg.get("preview_command")):
+    for cmd in (work.install_command(cfg.get("install_command"), cwd), cfg.get("preview_command")):
         if cmd:
             code, lines = work.run_shell(cmd, cwd)
             if code:
