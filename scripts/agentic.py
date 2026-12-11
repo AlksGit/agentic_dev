@@ -37,7 +37,7 @@ AC_RE = re.compile(r"^- \[(?P<done>[ xX])\] (?P<id>AC\d+) — (?P<text>.+?) · v
                    r"(?P<method>auto|mesure|humain)(?P<detail>.*)$")
 SECTIONS = ("Contexte", "Critères d'acceptation", "Hors périmètre", "Livré")
 ID_RE = re.compile(r"^TASK-\d{3,}$")
-QUEUE_RE = re.compile(r"^## (?P<id>[DVEI]\d+) · (?P<question>.+)$")
+QUEUE_RE = re.compile(r"^## (?P<id>[DVEIM]\d+) · (?P<question>.+)$")
 
 
 class Task:

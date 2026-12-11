@@ -130,6 +130,10 @@ worktree, on its branch, and the task is already in-progress.
 - Do Build, Verify and Review as above. Commit each step that passes: your turns are
   bounded, and a session that runs out is continued by a new one from the branch. A second
   refused review: stop, and ask through the result line. Stop before Accepted: the runner asks the user for the `humain` criteria.
+- Features workflow: the task file lives in the main checkout, outside git: edit it there
+  through the agentic commands, never stage it. Asked to prepare a feature's delivery: its
+  steps 1 and 2 above, the filled template written where the prompt says; the runner opens
+  the merge request.
 - Your last line is exactly one of:
   - `AGENTIC-RESULT: delivered`: review accepted, verification green, everything committed.
   - `AGENTIC-RESULT: blocked | <question> | <option, recommended first> | <option>`: a

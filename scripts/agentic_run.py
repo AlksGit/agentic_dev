@@ -11,6 +11,8 @@ validate each delivery (humain criteria, and the merge below level 2), merges, r
 check again on the merge, closes the task, and goes on until nothing is left that can be
 done without the user. Then it says what waits and polls until the queue changes.
 
+In the features workflow (`workflow: features`) the runner is agentic_run_features.py.
+
 Its own state (state.json), the live event feed (events.jsonl) and the session logs live
 in <git common dir>/agentic/runner/, outside every worktree, never versioned.
 """
@@ -588,6 +590,14 @@ class Runner:
 
     # ---- tasks ----------------------------------------------------------------------
 
+    def refusal_mark(self):
+        """What a refused task waits for to be tried again: the integration tip moving."""
+        return self.tip()
+
+    def target(self, st):
+        """The branch a task is merged into."""
+        return self.integ
+
     def task_in(self, cwd, tid):
         tasks, _ = self.load(cwd)
         return next((t for t in tasks if t.id == tid), None)
@@ -595,7 +605,7 @@ class Runner:
     def pick(self, tasks, queue):
         ids = {t.id for t in tasks}
         for t in sorted(tasks, key=lambda t: t.id):
-            if t.state != "ready" or t.no_code or self.refused.get(t.id) == self.tip():
+            if t.state != "ready" or t.no_code or self.refused.get(t.id) == self.refusal_mark():
                 continue
             if self.state["tasks"].get(t.id, {}).get("status") in ACTIVE:
                 continue
@@ -616,7 +626,7 @@ class Runner:
         ok, branch = self.transact(f"start {task.id}", op)
         if not ok:
             if not branch.startswith(("remote:", "shared:")):  # those pass: try again later
-                self.refused[task.id] = self.tip()
+                self.refused[task.id] = self.refusal_mark()
             self.say(f"non prise : {tail(branch, 3)}", task.id)
             return False
         base = git(self.control, "rev-parse", "HEAD")[1]  # the claim, even if only on the remote
@@ -625,7 +635,7 @@ class Runner:
         args = ["worktree", "add", wt, branch] if exists else ["worktree", "add", "-b", branch, wt, base]
         code, out = git(self.root, *args)
         if code:
-            self.refused[task.id] = self.tip()
+            self.refused[task.id] = self.refusal_mark()
             self.say(f"worktree impossible : {tail(out, 3)}", task.id)
             return False
         code, lines = self.install(wt)
@@ -865,7 +875,7 @@ class Runner:
         if human or (self.level < 2 and not st.get("approved")):
             st["human"] = [a["id"] for a in human]
             what = (f"valider {', '.join(st['human'])}" if human else "")
-            merge = f"merger dans {self.integ}" if self.level < 2 else ""
+            merge = f"merger dans {self.target(st)}" if self.level < 2 else ""
             question = f"{tid} livrée : {' et '.join(x for x in (what, merge) if x)} ?"
             look = look_at(work.read(task.path))
             context = f"{task.title} ; branche {st['branch']}"
@@ -1077,9 +1087,9 @@ def main(root, cfg, args):
             print(f'python "{SCRIPT}" run')
             print("(once per machine, to type only `agentic run`: agentic install-cli)")
         return 0
-    if core.features_mode(cfg):
-        raise SystemExit("agentic run: the features workflow is not run headless yet; "
-                         "work each task with /agentic:dev")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
+    if core.features_mode(cfg):
+        import agentic_run_features
+        return agentic_run_features.FeaturesRunner(root, cfg, args).run()
     return Runner(root, cfg, args).run()
