@@ -1,6 +1,6 @@
 """Features (workflow 'features'): the integration branch moves only by merge request.
 
-  agentic feature start "<title>" [--issue N] [--small] [--interface]
+  agentic feature start "<title>" [--issue N] [--body FILE] [--branch EXISTING] [--small] [--interface]
   agentic feature list
   agentic feature sync [N]               rewrite the tracking block of the issue(s)
   agentic feature set N [--small yes|no] [--interface yes|no]
@@ -14,6 +14,10 @@ branches, merged back into it. The issue is where colleagues follow the feature:
 block in its description lists the tasks and their states, rewritten at every change. The
 task files, the queue and this registry stay local (git-ignored): only code, the issue and
 the merge request are shared.
+
+start: --body FILE is the issue's description (the repository's issue template, filled in);
+--issue N takes an issue that exists; --branch EXISTING adopts a branch already under way (an
+older workflow's): renamed to the feature branch and pushed, its old name left on the remote.
 """
 import hashlib
 import json
@@ -286,10 +290,11 @@ def check_lines(root, cfg, tasks):
     out = []
     for t in tasks:
         key = t.meta.get("feature", "").strip().lstrip("#")
-        if t.state == "done":
+        if t.state == "done" or (t.state == "backlog" and not key):
             continue
         if not key:
-            out.append(f"{t.id}: no feature (feature: <issue number>); agentic feature start creates one")
+            out.append(f"{t.id}: no feature (feature: <issue number>), needed once framed; "
+                       f"agentic feature start creates one")
         elif key not in features:
             out.append(f"{t.id}: feature #{key} unknown here (agentic feature list)")
     for key, f in features.items():
@@ -315,8 +320,22 @@ def yes(value):
     return str(value).strip().lower() in ("yes", "oui", "true", "1", "on")
 
 
+def issue_template(root):
+    """The repository's issue template for a feature, if it has one."""
+    for rel in (".gitlab/issue_templates/Feature.md", ".github/ISSUE_TEMPLATE/feature.md"):
+        if os.path.isfile(os.path.join(root, rel)):
+            return rel
+    return ""
+
+
 def cmd_start(root, cfg, tasks, queue, args):
-    title = next((a for i, a in enumerate(args) if not a.startswith("--") and not (i and args[i - 1] == "--issue")), "")
+    valued = ("--issue", "--body", "--branch")
+    title = next((a for i, a in enumerate(args)
+                  if not a.startswith("--") and not (i and args[i - 1] in valued)), "")
+    usage = 'usage: agentic feature start "<title>" [--issue N] [--body FILE] [--branch EXISTING] [--small] [--interface]'
+    adopt = flag(args, "--branch")
+    if adopt and git(root, "rev-parse", "--verify", "-q", f"refs/heads/{adopt}")[0]:
+        raise SystemExit(f"agentic: no local branch {adopt} to adopt (git branch -a)")
     forge = Forge(root, cfg)
     if flag(args, "--issue"):
         number = int(flag(args, "--issue").lstrip("#"))
@@ -324,8 +343,14 @@ def cmd_start(root, cfg, tasks, queue, args):
         title = title or issue_title
     else:
         if not title:
-            raise SystemExit('usage: agentic feature start "<title>" [--issue N] [--small] [--interface]')
-        number = forge.issue_create(title, render_block({"state": "open"}, [], {}))
+            raise SystemExit(usage)
+        body = ""
+        if flag(args, "--body"):
+            with open(flag(args, "--body"), encoding="utf-8") as fh:
+                body = fh.read()
+        elif issue_template(root):
+            print(f"note: {issue_template(root)} exists: fill it in and pass it with --body next time")
+        number = forge.issue_create(title, with_block(body, render_block({"state": "open"}, [], {})))
     features = load(root, cfg)
     key = str(number)
     if key in features and features[key].get("state") != "merged":
@@ -334,7 +359,13 @@ def cmd_start(root, cfg, tasks, queue, args):
     integ = integration(cfg)
     code, _ = git(root, "fetch", "-q", forge.remote, integ)
     base = f"{forge.remote}/{integ}" if code == 0 else integ
-    if git(root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")[0] != 0:
+    if adopt and adopt != branch:
+        code, out = git(root, "branch", "-m", adopt, branch)
+        if code:
+            raise SystemExit(f"agentic: issue #{key} created, but {adopt} not renamed to {branch}: {out}. "
+                             f"Free it (git worktree list), then agentic feature start --issue {key} --branch {adopt}")
+        base = adopt
+    elif git(root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")[0] != 0:
         code, out = git(root, "branch", "--no-track", branch, base)
         if code:
             raise SystemExit(f"agentic: cannot create {branch} from {base}: {out}")
@@ -346,7 +377,9 @@ def cmd_start(root, cfg, tasks, queue, args):
     save(root, cfg, features)
     reason = sync(root, cfg, tasks, queue, key, features, forge)
     print(f"feature #{key}: {title}")
-    print(f"  branch {branch} from {base}, pushed to {forge.remote}")
+    print(f"  branch {branch} {'renamed from' if adopt else 'from'} {base}, pushed to {forge.remote}")
+    if adopt and git(root, "rev-parse", "--verify", "-q", f"refs/remotes/{forge.remote}/{adopt}")[0] == 0:
+        print(f"  {adopt} is still on {forge.remote}: the user deletes it once nobody uses it")
     print(f"  {'small: its one task works on this branch' if '--small' in args else 'big: its tasks branch from it'}")
     if reason:
         print(f"WARNING: issue #{key} not updated ({reason}): agentic feature sync {key}", file=sys.stderr)

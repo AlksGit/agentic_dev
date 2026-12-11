@@ -3,6 +3,24 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-039 · Installer et migrer en mode features : rien à commiter, une feature de conformité — acceptée
+- **Contexte** : en mode features, init et migrate ne peuvent plus commiter sur la branche
+  d'intégration. Les équipes qui imposent ce mode imposent aussi un modèle de dépôt (README,
+  CHANGELOG, `.gitignore`, modèles d'issue et de merge request, dossiers), et les dépôts
+  existants doivent s'y conformer.
+- **Alternatives** : un commit d'installation sur une branche dédiée, mergée par merge request
+  (une merge request sans feature, et des fichiers d'agents dans l'historique) ; le modèle de
+  l'équipe embarqué dans agentic (propre à une équipe) ; la conformité faite par init, sans
+  revue.
+- **Justification** : setup n'écrit que des fichiers ignorés, par `.git/info/exclude`, local au
+  clone : rien à commiter. Ce qui doit être versionné (`.gitignore`, retrait du suivi des
+  fichiers d'agents et générés, README, CHANGELOG, dossiers) est le travail d'une feature
+  « Mise en conformité », cadrée par le PM, revue et livrée comme les autres. Le modèle reste
+  un paramètre du projet (`conformity_template`, un dossier) ; `agentic conformity` en liste
+  les écarts, et sert de mesure. Une branche en cours d'un ancien système devient une feature
+  (`feature start --branch`). Une tâche `backlog` peut attendre sa feature.
+- **Réversibilité** : haute (un réglage ; `.git/info/exclude` se vide à la main).
+
 ## D-038 · Un mode « features » : la branche d'intégration ne bouge que par merge request — acceptée
 - **Contexte** : des équipes protègent leur branche d'intégration et `main`. Aucun commit
   direct n'y est admis : on y entre par une merge request par feature, d'une journée à deux

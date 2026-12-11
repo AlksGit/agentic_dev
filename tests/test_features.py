@@ -208,6 +208,36 @@ class Features(unittest.TestCase):
         self.assertIn("no feature", self.out)
         self.assertEqual(self.cli("start", "TASK-001"), 1)
 
+    def test_a_backlog_task_waits_for_its_feature(self):
+        self.task("TASK-001", "")
+        with open(self.path("TASK-001-x.md"), encoding="utf-8") as f:
+            text = f.read().replace("state: ready", "state: backlog")
+        with open(self.path("TASK-001-x.md"), "w", encoding="utf-8") as f:
+            f.write(text)
+        self.assertEqual(self.cli("check"), 0, self.out)
+
+    def test_the_issue_takes_the_filled_template_and_the_tracking_block(self):
+        body = os.path.join(self.tmp, "issue.md")
+        with open(body, "w", encoding="utf-8") as f:
+            f.write("## But\n\nMesurer la température.\n")
+        self.start("Ajouter le capteur", "--body", body)
+        self.assertEqual(self.forge()["issues"]["1"]["title"], "Ajouter le capteur")
+        self.assertTrue(self.body().startswith("## But"))
+        self.assertIn(feature.START, self.body())
+
+    def test_a_branch_under_way_is_adopted_as_a_feature(self):
+        sh(self.root, "git", "checkout", "-q", "-b", "old/capteur")
+        with open(os.path.join(self.root, "capteur.py"), "w") as f:
+            f.write("x = 1\n")
+        sh(self.root, "git", "add", "capteur.py")
+        sh(self.root, "git", "commit", "-qm", "work under way")
+        tip = sh(self.root, "git", "rev-parse", "HEAD")
+        self.start("Ajouter le capteur", "--branch", "old/capteur")
+        self.assertEqual(sh(self.root, "git", "rev-parse", "--abbrev-ref", "HEAD"), "feature/1-ajouter-le-capteur")
+        self.assertEqual(sh(self.remote, "git", "rev-parse", "feature/1-ajouter-le-capteur"), tip)
+        self.assertEqual(sh(self.root, "git", "branch", "--list", "old/*"), "")
+        self.assertEqual(self.cli("feature", "start", "Autre", "--branch", "nope"), 1)
+
     def test_an_issue_left_behind_keeps_check_failing_until_synced(self):
         self.start()
         self.task("TASK-001", "1")
@@ -371,6 +401,7 @@ class Features(unittest.TestCase):
         self.assertIn("merge request", edit("main"))
         self.assertIn("feature #1", edit("feature/1-gros-travail"))
         self.assertEqual(edit("dev", f"{TASKS}/TASK-001-x.md"), "")
+        self.assertEqual(edit("dev", "CLAUDE.md"), "")  # local, never in a merge request
         self.assertEqual(edit("feat/task-009-y"), "")
         self.assertIn("feature #2", edit("feature/2-petit-travail"))  # its task has not started
         self.cli("start", "TASK-001")
@@ -392,20 +423,84 @@ class Setup(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)
 
-    def test_features_keep_agent_files_out_of_git(self):
+    def setup(self, *args):
         import agentic_setup
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
-            agentic_setup.main(self.root, ["--integration", "dev", "--check", "pytest -q", "--workflow", "features",
-                                           "--no-marketplace"])
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
+            agentic_setup.main(self.root, [*args, "--no-marketplace"])
+        return out.getvalue(), err.getvalue()
+
+    def cfg(self):
         with open(os.path.join(self.root, ".claude", "agentic.json"), encoding="utf-8") as f:
-            cfg = json.load(f)
-        self.assertEqual((cfg["workflow"], cfg["tasks_dir"]), ("features", TASKS))
-        with open(os.path.join(self.root, ".gitignore"), encoding="utf-8") as f:
-            ignore = f.read().split()
-        self.assertIn(".claude/", ignore)
-        self.assertIn("CLAUDE.md", ignore)
-        self.assertEqual(sh(self.root, "git", "status", "--porcelain"), "?? .gitignore")
-        self.assertNotIn("WARNING", err.getvalue())
+            return json.load(f)
+
+    def test_features_keep_agent_files_out_of_git_with_nothing_to_commit(self):
+        _, err = self.setup("--integration", "dev", "--check", "pytest -q", "--workflow", "features", "--ci", "gitlab")
+        self.assertEqual((self.cfg()["workflow"], self.cfg()["tasks_dir"]), ("features", TASKS))
+        with open(os.path.join(self.root, ".git", "info", "exclude"), encoding="utf-8") as f:
+            exclude = f.read().split()
+        self.assertIn(".claude/", exclude)
+        self.assertIn("CLAUDE.md", exclude)
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".gitignore")))
+        self.assertEqual(sh(self.root, "git", "status", "--porcelain"), "?? .gitlab-ci.yml")
+        with open(os.path.join(self.root, ".gitlab-ci.yml"), encoding="utf-8") as f:
+            self.assertNotIn("agentic", f.read())  # a shared repository names the job, not the tool
+        self.assertNotIn("WARNING", err)
+
+    def test_a_direct_project_switches_to_features(self):
+        sh(self.root, "git", "config", "user.email", "t@example.invalid")
+        sh(self.root, "git", "config", "user.name", "t")
+        self.setup("--integration", "dev", "--check", "pytest -q")
+        with open(os.path.join(self.root, "tasks", "TASK-001-x.md"), "w", encoding="utf-8") as f:
+            f.write("---\nid: TASK-001\n---\n")
+        sh(self.root, "git", "add", "-A")
+        sh(self.root, "git", "commit", "-qm", "direct")
+        out, err = self.setup("--workflow", "features")
+        cfg = self.cfg()
+        self.assertEqual((cfg["tasks_dir"], cfg["decisions_log"]), (TASKS, ".claude/agentic/decisions.md"))
+        local = os.path.join(self.root, *TASKS.split("/"))
+        self.assertTrue(os.path.exists(os.path.join(local, "TASK-001-x.md")))
+        with open(os.path.join(local, "QUEUE.md"), encoding="utf-8") as f:
+            self.assertIn("File de décisions", f.read())  # copied, not created empty over it
+        self.assertTrue(os.path.exists(os.path.join(self.root, ".claude", "agentic", "decisions.md")))
+        self.assertIn("docs/decisions.md, tasks", out)  # the tracked originals, for the conformity feature
+        self.assertIn(".claude/", out)
+        self.assertIn("CLAUDE.md", out)
+        # dev: only the tracked config, which the conformity feature takes out of git
+        self.assertEqual(sh(self.root, "git", "status", "--porcelain"), "M .claude/agentic.json")
+
+
+class Conformity(unittest.TestCase):
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp())
+        self.model = os.path.join(self.tmp, "model")
+        self.root = os.path.join(self.tmp, "repo")
+        for rel, text in (("README.md", "# X\n## État\n## Tests\n"), ("CHANGELOG.md", "# H\n"),
+                          (".gitignore", "# agents\n.claude/\nCLAUDE.md\n__pycache__/\n"),
+                          ("src/.gitkeep", ""), (".gitlab/merge_request_templates/Default.md", "- [ ] x\n")):
+            os.makedirs(os.path.dirname(os.path.join(self.model, rel)), exist_ok=True)
+            with open(os.path.join(self.model, rel), "w", encoding="utf-8") as f:
+                f.write(text)
+        os.makedirs(os.path.join(self.root, "src"))
+        sh(self.root, "git", "init", "-q", "-b", "dev")
+        for rel, text in (("README.md", "# Y\n## Tests\n"), (".gitignore", "__pycache__\n"), ("CLAUDE.md", "x\n")):
+            with open(os.path.join(self.root, rel), "w", encoding="utf-8") as f:
+                f.write(text)
+        sh(self.root, "git", "add", "-A")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_what_the_project_lacks_against_its_model(self):
+        import agentic_conformity
+        diff = dict(agentic_conformity.compare(self.root, self.model))
+        self.assertEqual(diff["missing (from the model)"], ["CHANGELOG.md", ".gitlab/merge_request_templates/Default.md"])
+        self.assertEqual(diff["README sections missing"], ["README.md: État"])
+        self.assertEqual(diff[".gitignore lines missing"], [".claude/", "CLAUDE.md"])
+        self.assertEqual([v for k, v in diff.items() if k.startswith("tracked")], [["CLAUDE.md"]])
+
+    def test_a_project_that_follows_its_model(self):
+        import agentic_conformity
+        self.assertEqual(agentic_conformity.compare(self.model, self.model), [])
 
 
 if __name__ == "__main__":

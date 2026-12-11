@@ -12,6 +12,7 @@ Usage:
   agentic current                       print the task id of the current branch
   agentic answer Q "réponse"            record an answer in QUEUE.md, unblock what it frees
   agentic feature start|list|sync|set|finish|mr|merge   features (workflow features; agentic feature -h)
+  agentic conformity [DIR]              what the project lacks against its model repository (conformity_template)
   agentic preview [TASK ...] [--open]   one validation page of the deliveries waiting for the user
   agentic serve [--port N]              serve that page (started by preview --open)
   agentic publish [--quiet]             state on the remote's agentic/state branch (state_remote)
@@ -380,6 +381,9 @@ def main(argv):
     if cmd == "preview":
         import agentic_preview
         return agentic_preview.cmd_preview(root, cfg, tasks, queue, argv[1:])
+    if cmd == "conformity":
+        import agentic_conformity
+        return agentic_conformity.main(root, cfg, argv[1:])
     if cmd == "feature":
         import agentic_feature
         return agentic_feature.cmd_feature(root, cfg, tasks, queue, argv[1:])

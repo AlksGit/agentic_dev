@@ -20,6 +20,7 @@ Answer in French. Show this table, then the "Maintenant" line.
 | envoyer une leçon générique au dépôt du système | `/agentic:lesson` |
 | revoir cette liste | `/agentic:help` |
 | (mode features) livrer une feature finie par merge request | `/agentic:dev` puis « livre la feature <n> » |
+| (mode features) mettre le dépôt au modèle de l'équipe | `/agentic:pm mise en conformité` (`agentic conformity` liste les écarts) |
 
 Pour enchaîner les tâches prêtes sans toi, dans un second terminal : `agentic run`. It stops
 when only the user can unblock the work and says which questions wait. Run

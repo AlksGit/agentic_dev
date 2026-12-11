@@ -4,6 +4,15 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.7.0
+Mode `features`, installation et migration : `/agentic:init` et `/agentic:migrate` ne commitent
+plus rien, les fichiers agentic sont exclus localement (`.git/info/exclude`). Un projet en mode
+direct passe en features avec `agentic setup --workflow features`. Nouveau : `agentic
+conformity` liste ce que le dépôt n'a pas de son modèle d'équipe (`conformity_template`), et
+`/agentic:pm mise en conformité` en fait une feature. `agentic feature start` prend le modèle
+d'issue rempli (`--body`) et adopte une branche en cours (`--branch`). Une tâche `backlog`
+peut attendre sa feature.
+
 ## 0.6.3
 Mode `features` : après le merge d'une feature, `agentic feature merge` remet la branche
 d'intégration locale à jour, s'y place si le checkout est propre, et supprime les branches de

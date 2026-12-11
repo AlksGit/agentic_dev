@@ -38,6 +38,28 @@ When `.claude/agentic.json` has `workflow: features` (rules in `task-format`):
 - `--interface` when it changes an interface between components; found later:
   `agentic feature set <n> --interface yes`.
 - At freeze, commit nothing: run `agentic feature sync <n>` for each feature touched.
+- The repository has an issue template (`.gitlab/issue_templates/Feature.md`…): fill it in
+  from the framing, in a file outside the repository, and pass it with `--body <file>`.
+
+### Conformity feature
+
+Bringing a repository into line with its team's model (`/agentic:pm mise en conformité`):
+- Read `agentic conformity` (the model is `conformity_template`), the model's files it names,
+  and setup's `tracked, to take out of git` list. One big feature, « Mise en conformité ».
+- One task per theme, each with a checkable criterion, `agentic conformity` the measure:
+  1. `.gitignore`: the model's, plus this project's own rules at its end; agent and generated
+     files out of git with `git rm -r --cached` (kept on disk), a copied old task folder with
+     `git rm -r`;
+  2. README after the model, every section filled from what the project is;
+  3. `CHANGELOG.md` and the version number, and the component shows it (`--version`, protocol,
+     screen);
+  4. folders and templates of the model (`.gitlab/`, `docs/`, empty folders kept by
+     `.gitkeep`); moving existing code into another folder is a question `D` first;
+  5. CI, when the user wants it: `agentic setup --ci <forge>` on the task branch.
+- What only the user knows (version number, maintainer, state, deployment place) is a
+  question `D`, never invented.
+- What agentic never does goes in the issue as a list for the user: renaming or protecting
+  branches, the default branch, the first release on `main`, naming a maintainer.
 
 ## Explore before asking
 

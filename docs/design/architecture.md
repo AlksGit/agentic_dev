@@ -117,6 +117,7 @@ l'utilisateur, pas du projet.
 | `workflow` | `direct` par défaut ; `features` : l'intégration ne bouge que par merge request, une par feature, et les fichiers agentic restent hors de git (D-038) |
 | `forge`, `forge_remote` | `gitlab` ou `github`, et le remote où vivent issues et merge requests ; vides : déduits du remote |
 | `feature_branch` | `feature/{issue}-{slug}` |
+| `conformity_template` | vide par défaut ; le dossier du dépôt modèle que le projet suit : `agentic conformity` en liste les écarts (D-039) |
 
 En mode `features`, ce fichier, les tâches et la file ne sont pas versionnés : ils vivent dans
 le checkout principal, et les worktrees les y lisent.

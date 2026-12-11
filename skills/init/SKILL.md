@@ -32,7 +32,8 @@ host `CLAUDE.md` lines, written before setup runs.
 
 ## 2. Ask (AskUserQuestion, at most 4 questions per call: three rounds)
 
-Round 1: domain skills, integration branch, check command (and build command), autonomy level.
+Round 1: domain skills, integration branch, check command (and build command), autonomy level,
+and the workflow when the project may follow a team convention (« Features workflow » below).
 Round 2: CI, design documents, dashboard (remote and hub), names to keep private.
 Round 3, only when relevant: several people (shared remote), issues, preview.
 
@@ -99,6 +100,28 @@ through it, on one page. No such output yet: leave both empty; the PM sets them 
    (`${CLAUDE_PLUGIN_ROOT}`): `claude plugin marketplace add <that folder>`, then
    `claude plugin install agentic@agentic`. A local folder is loaded in place: no copy to update.
 
+## Features workflow
+
+Ask it when the dashboard hub is `pro` or the remote is a team's: « Le dépôt suit une
+convention d'équipe (intégration et `main` protégées, une issue et une merge request par
+feature) ? ». Yes: `features` (recommended for pro), and in place of the matching steps above:
+1. Forge: `glab auth status` (GitLab) or `gh auth status` (GitHub). Not logged in: give the
+   login command and stop.
+2. On the remote: the integration branch and `main` exist (`git ls-remote --heads <remote>`),
+   and the integration branch is the default (`git ls-remote --symref <remote> HEAD`).
+   Otherwise stop: creating, renaming, protecting branches and the default branch belong to
+   the repository's maintainer (often a team script), never to agentic.
+3. The model repository the team's projects follow, if there is one: ask its folder on this
+   machine (in a clone of the team's template, the folder of this kind of project) →
+   `--template <folder>`.
+4. Setup: `--workflow features --forge <gitlab|github> --forge-remote <name> --integration
+   <b> --template <folder>`, without `--ci`, `--shared-remote`, `--state-remote`. Setup writes
+   only files git ignores, through `.git/info/exclude`, local to this clone: nothing to commit,
+   so skip steps 3.1, 3.2 and 3.6. CI, if wanted, is a task of the conformity feature.
+5. `agentic conformity` (with a model) and setup's `tracked, to take out of git` line say what
+   the repository lacks. Something listed: the next step is the conformity feature,
+   `/agentic:pm mise en conformité`, which frames it; never create the feature here.
+
 ## Already set up
 
 A newer plugin brings settings and files the project does not have yet. Never reinstall.
@@ -109,6 +132,10 @@ A newer plugin brings settings and files the project does not have yet. Never re
    stack); no `design_dir`; empty `private_names`; the project absent from both
    `agentic board list --hub pro` and `--hub perso` (the dashboard: remote and hub); a Python
    `install_command` without `.venv` (propose the venv one of section 1).
+   A project in the direct workflow that must now follow a team convention: the checks of
+   « Features workflow » steps 1 to 3, then `agentic setup --workflow features --forge …
+   --forge-remote … --template …`: it copies the tasks and the log under `.claude/agentic/`,
+   commits nothing, and lists what the conformity feature takes out of git.
 3. Nothing listed and nothing to ask: say the project is up to date and stop. Otherwise
    `agentic setup` with only the options answered (`--skills`, `--design`, `--hub`,
    `--private-names`, `--install`…): it keeps every other setting. Show its output, stage
@@ -118,4 +145,5 @@ A newer plugin brings settings and files the project does not have yet. Never re
 ## End
 
 Say what was installed in three lines, and what was not checked. Then:
-`Suivant : /agentic:pm <ce que tu veux construire>`.
+`Suivant : /agentic:pm <ce que tu veux construire>`, or in the features workflow with something
+to bring into line: `Suivant : /agentic:pm mise en conformité`.
