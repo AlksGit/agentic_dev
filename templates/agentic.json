@@ -24,5 +24,6 @@
   "forge": "",
   "forge_remote": "",
   "feature_branch": "feature/{issue}-{slug}",
-  "conformity_template": ""
+  "conformity_template": "",
+  "ci_required": true
 }

@@ -3,6 +3,23 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-041 · En mode features, une feature ne se merge qu'avec une CI verte — acceptée
+- **Contexte** : `dev` doit rester testé. La vérification locale (verify, merge du runner,
+  checkout propre de `feature mr`) tourne sur le poste du développeur ; rien ne prouvait aux
+  collègues que la merge request passait ailleurs, et les modèles de CI n'installaient pas la
+  chaîne d'outils.
+- **Alternatives** : la CI recommandée seulement ; un modèle de CI par projet écrit à la main ;
+  se fier au réglage « Pipelines must succeed » de la forge seul (réglé par le responsable, pas
+  par agentic).
+- **Justification** : setup écrit une CI par stack (Python, STM32 avec la chaîne Arm GNU,
+  Zephyr et nRF avec leurs images officielles), qui lance les mêmes commandes qu'en local, à
+  chaque push et merge request. `agentic feature merge` refuse tant que le pipeline de la merge
+  request n'est pas vert sur le commit vérifié ; le runner attend une CI en cours sans
+  reposer la question. `agentic conformity` signale un dépôt sans CI et une forge qui accepte
+  un pipeline rouge. Un test existant ne se supprime ni ne s'affaiblit sans décision de
+  l'utilisateur. Mode direct : CI recommandée. `ci_required: false` lève l'exigence.
+- **Réversibilité** : haute (un réglage).
+
 ## D-040 · Le runner en mode features : des tâches jusqu'à la merge request — acceptée
 - **Contexte** : en mode features, rien ne se commite sur l'intégration, les tâches sont
   locales, et une tâche se merge dans sa branche de feature. Le runner ne tournait pas dans ce

@@ -5,7 +5,7 @@
                 [--preview "cmd that renders what the user looks at"] [--preview-open FILE|URL] [--shared-remote NAME]
                 [--state-remote NAME] [--issues github] [--issue-trusted login,login]
                 [--skills django-web,embedded-stm32] [--design docs/design] [--hub pro|perso]
-                [--private-names "Client,Product"] [--ci github|gitlab|none] [--dry-run] [--marketplace|--no-marketplace]
+                [--private-names "Client,Product"] [--ci github|gitlab|none] [--ci-stack python|stm32|zephyr|nrf|generic] [--dry-run] [--marketplace|--no-marketplace]
                 [--workflow direct|features] [--forge gitlab|github] [--forge-remote NAME]
                 [--feature-branch "feature/{issue}-{slug}"] [--template DIR]
 
@@ -195,17 +195,14 @@ def plan(root, args):
         actions.append(("CLAUDE.md", "append" if existing else "create",
                         lambda p, c=new: write_text(p, c)))
 
-    ci_files = {"github": (".github/workflows/agentic-check.yml", "ci-github.yml"),
-                "gitlab": (".gitlab-ci.yml", "ci-gitlab.yml")}
-    if ci in ci_files:
-        rel, src = ci_files[ci]
+    if ci in ("github", "gitlab"):
+        import agentic_ci
+        rel, text, warning = agentic_ci.ci_file(ci, cfg, root, opt(args, "--ci-stack", ""))
         path = os.path.join(root, rel)
         if not os.path.exists(path):
-            text = open(os.path.join(TEMPLATES, src), encoding="utf-8").read()
-            text = text.replace("{{CHECK}}", json.dumps(check)).replace("{{BRANCH}}", integration)
-            if features:  # a shared repository names the job, not the tool
-                text = text.replace("agentic-check", "check")
             actions.append((rel, "create", lambda p, c=text: write_text(p, c)))
+            if warning:
+                actions.append((rel, f"note: {warning}", None))
         elif "check" not in open(path, encoding="utf-8").read():
             actions.append((rel, "exists: add the check by hand", None))
     return actions

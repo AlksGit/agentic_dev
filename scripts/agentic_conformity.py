@@ -11,6 +11,8 @@ frame the conformity feature:
 - lines of the model's .gitignore missing from this project's;
 - tracked files the model's .gitignore ignores (agent files, generated files): names only,
   never opened.
+In the features workflow it also checks the CI (ci_required): a CI file, and a forge that
+refuses to merge a merge request whose pipeline failed.
 Exit 1 when something differs, 0 when the project follows the model.
 """
 import os
@@ -83,6 +85,28 @@ def compare(root, model):
         ("tracked, ignored by the model (git rm --cached keeps them on disk)", tracked)) if items]
 
 
+def ci_items(root, cfg):
+    """What the features workflow's CI still lacks."""
+    import agentic as core
+    if not core.features_mode(cfg) or not cfg.get("ci_required", True):
+        return []
+    items = []
+    workflows = os.path.join(root, ".github", "workflows")
+    has_ci = os.path.exists(os.path.join(root, ".gitlab-ci.yml")) or (
+        os.path.isdir(workflows) and any(n.endswith((".yml", ".yaml")) for n in os.listdir(workflows)))
+    if not has_ci:
+        items.append("no CI file: agentic setup --ci <forge> writes one (a feature merges only once its CI is green)")
+    try:
+        import agentic_feature
+        needs = agentic_feature.Forge(root, cfg).merge_needs_pipeline()
+    except SystemExit:
+        needs = None
+    if needs is False:
+        items.append("the forge merges a merge request whose pipeline failed: the maintainer turns on "
+                     "Settings > Merge requests > Pipelines must succeed")
+    return items
+
+
 def main(root, cfg, args):
     if "-h" in args or "--help" in args:
         print(__doc__.strip())
@@ -98,6 +122,9 @@ def main(root, cfg, args):
     if not os.path.isdir(model):
         raise SystemExit(f"agentic conformity: {model} is not a folder")
     diff = compare(root, model)
+    ci = ci_items(root, cfg)
+    if ci:
+        diff.append(("CI", ci))
     if not [title for title, _ in diff if title != NOTE]:
         for title, items in diff:
             print(f"{title} ({len(items)}):")

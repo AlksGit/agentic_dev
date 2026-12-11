@@ -33,7 +33,9 @@ You review one task you did not write. You receive: the task id and its branch. 
    contradicts, without the document changing in the same diff, is a finding that refuses.
    A task naming a document that is not updated to `tel que construit` is a finding.
 7. A fix (`fix/` branch, or a bug fixed on the way) without the test that would have caught
-   it is a finding that refuses.
+   it is a finding that refuses. So is an existing test deleted, skipped, or weakened (its
+   assertion loosened, its case narrowed) without a decision of the user in the task's
+   Contexte: a regression passes through the test that would have caught it.
 8. The diff changes what a user sees or does, and the project has user help or docs for it:
    they changed in the same diff, and each changed sentence is true against the code. A
    wrong sentence is a finding.
