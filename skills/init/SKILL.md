@@ -55,7 +55,9 @@ Round 3, only when relevant: several people (shared remote), issues, preview.
   only once its CI is green). Setup writes a file that installs the stack's toolchain and runs
   the install, build and check commands; the stack is guessed from the domain skills and the
   repository, or given (`--ci-stack python|stm32|zephyr|nrf|generic`). Show the file: a
-  command that only works on Windows has to change for the CI's Linux.
+  command that only works on Windows has to change for the CI's Linux. On GitLab, ask
+  whether the instance's runners need a tag (`--ci-tags docker`); `agentic conformity` says
+  so when no online runner would take the job.
 - Autonomy level: 1 (recommended: you validate framing, human criteria and merges), 0, or 2.
 - Several people with their own agents on this repository: the remote they share
   (`--shared-remote origin`). Claims are then pushed there, so two runners never take the same

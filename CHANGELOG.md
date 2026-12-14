@@ -4,6 +4,20 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.9.1
+Retours du premier essai réel du runner en mode `features`.
+- `glab` parle à l'hôte du remote même quand `GITLAB_HOST` vise une autre instance : la
+  merge request ne s'ouvrait pas.
+- `agentic setup --ci-tags` tague le job de CI GitLab, et `agentic conformity` signale un
+  pipeline qui resterait en attente faute de runner en ligne pour ses tags.
+- Le PM ne fait plus d'un pipeline vert un critère de tâche : une branche de tâche n'est pas
+  poussée, et le merge de la feature attend déjà le pipeline de la merge request.
+- Le runner donne à chaque session le chemin de son fichier de tâche.
+- Un runner au repos donne signe de vie toutes les 5 minutes : `agentic status` ne le dit plus
+  arrêté au bout de 10 minutes d'attente.
+- En mode `features`, ni les commits ni la merge request ne nomment l'outil ; la liste de la
+  merge request est signée par toi, pas par la session.
+
 ## 0.9.0
 CI et régressions. `agentic setup --ci` écrit une CI qui installe la chaîne d'outils de la
 stack (Python, STM32, Zephyr, nRF ; `--ci-stack` pour la choisir) et lance les commandes

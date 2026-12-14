@@ -99,6 +99,8 @@ At autonomy level 0, also ask before creating the branch and before each commit.
 When `.claude/agentic.json` has `workflow: features` (rules in `task-format`):
 - Task files stay local: never `git add` them, never commit them. Skip every "commit the task
   file" step above.
+- The repository is shared: commit messages, files and merge request text never name agentic
+  or the agents; they say what changed and why, as a colleague would.
 - `agentic start` prints only the checkout: a task branch from the feature branch, or, for a
   small feature, the feature branch itself.
 - `<integration>` above means the task's `base:`, in the self-review diff, for the reviewer
@@ -112,7 +114,7 @@ When `.claude/agentic.json` has `workflow: features` (rules in `task-format`):
      changelog line, README status table, technical docs), one commit each.
   2. The repository's merge request template, filled in a file outside the repository: tick
      only what you checked (linked issue, branch up to date, tests from a clean checkout,
-     no agent file in the diff); a "how to test" part gives only commands a colleague runs
+     no agent file in the diff), and leave who ticked the list empty: the user signs it; a "how to test" part gives only commands a colleague runs
      without agentic. Then `agentic feature mr <n> --body <file>`: a clean-checkout
      verification, then the merge request. Red: fix on the feature branch, again.
   3. Give the user the merge request link and the boxes left to them: they tick them in the

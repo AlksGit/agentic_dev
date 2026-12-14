@@ -151,6 +151,8 @@ class Forge:
         else:
             self.cmd = [shutil.which("glab") or "glab"]
         self.repo = self.url if self.kind == "gitlab" else self.github_repo(self.url)
+        m = re.match(r"^(?:\w+://)?(?:[^@/]+@)?([^/:]+)[:/](.+?)(?:\.git)?/?$", self.url)
+        self.host, self.path = (m.group(1), m.group(2)) if m else ("", "")
 
     @staticmethod
     def github_repo(url):
@@ -159,8 +161,11 @@ class Forge:
 
     def run(self, *args):
         try:
+            env = dict(os.environ)
+            if self.kind == "gitlab" and self.host:  # glab follows GITLAB_HOST over -R: the remote's host wins
+                env["GITLAB_HOST"] = self.host
             out = subprocess.run([*self.cmd, *args], cwd=self.root, capture_output=True, text=True,
-                                 encoding="utf-8", errors="replace", timeout=120)
+                                 encoding="utf-8", errors="replace", timeout=120, env=env)
         except FileNotFoundError:
             tool = "gh" if self.kind == "github" else "glab"
             raise SystemExit(f"agentic: {tool} not found: install it and log in ({tool} auth login)")
@@ -240,15 +245,38 @@ class Forge:
         None when it cannot be read."""
         if self.kind != "gitlab":
             return None
-        m = re.match(r"^(?:\w+://)?(?:[^@/]+@)?([^/:]+)[:/](.+?)(?:\.git)?/?$", self.url)
-        if not m:
+        if not self.host:
             return None
         from urllib.parse import quote
         try:
-            data = json.loads(self.run("api", "--hostname", m.group(1), f"projects/{quote(m.group(2), safe='')}"))
+            data = json.loads(self.run("api", "--hostname", self.host, f"projects/{quote(self.path, safe='')}"))
         except (SystemExit, ValueError):
             return None
         return bool(data.get("only_allow_merge_if_pipeline_succeeds"))
+
+    def runner_gap(self, tags):
+        """Why no runner of the GitLab project would take a job with these tags, '' when one
+        would, None when it cannot be read (no rights, another forge)."""
+        if self.kind != "gitlab" or not self.host:
+            return None
+        from urllib.parse import quote
+        try:
+            listed = json.loads(self.run("api", "--hostname", self.host,
+                                         f"projects/{quote(self.path, safe='')}/runners?status=online"))
+            runners = [json.loads(self.run("api", "--hostname", self.host, f"runners/{r['id']}"))
+                       for r in listed if not r.get("paused") and r.get("active", True)]
+        except (SystemExit, ValueError, KeyError, TypeError):
+            return None
+        want = set(tags)
+        if any((want <= set(r.get("tag_list") or [])) if want else r.get("run_untagged") for r in runners):
+            return ""
+        offered = sorted({t for r in runners for t in r.get("tag_list") or []})
+        if not runners:
+            return "no runner is online for this project"
+        if want:
+            return f"no online runner has the tags {sorted(want)}; their tags: {', '.join(offered) or 'none'}"
+        return ("no online runner takes a job without tags; their tags: " + (", ".join(offered) or "none")
+                + " (agentic setup --ci-tags, or tags: in the CI file)")
 
     def issue_close(self, n):
         self.run("issue", "close", str(n), "-R", self.repo)
@@ -588,7 +616,7 @@ def cmd_mr(root, cfg, tasks, queue, args):
     ts = tasks_of(tasks, key)
     done = "\n".join(f"- {t.id} · {t.title}" for t in ts)
     checked = "\n".join(f"  - {l}" for l in lines) or "  - (no command configured)"
-    body = (f"Closes #{key}\n\n## Vérifié par agentic\n\n"
+    body = (f"Closes #{key}\n\n## Vérifié avant la merge request\n\n"
             f"- branche à jour avec `{integ}`\n- depuis un checkout propre, commit {sha} :\n{checked}\n\n"
             f"## Tâches livrées\n\n{done}\n")
     if flag(args, "--body"):

@@ -25,5 +25,6 @@
   "forge_remote": "",
   "feature_branch": "feature/{issue}-{slug}",
   "conformity_template": "",
-  "ci_required": true
+  "ci_required": true,
+  "ci_tags": []
 }

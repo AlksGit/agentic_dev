@@ -139,6 +139,37 @@ class FeaturesBase(unittest.TestCase):
 
 
 class Features(FeaturesBase):
+    def test_glab_talks_to_the_remotes_host_whatever_gitlab_host_says(self):
+        import agentic_feature
+        sh(self.root, "git", "remote", "set-url", "origin", "git@forge.example:group/repo.git")
+        os.environ["GITLAB_HOST"] = "other.example"
+        try:
+            forge = agentic_feature.Forge(self.root, {"forge": "gitlab"})
+            forge.cmd = [sys.executable, "-c", "import os; print(os.environ['GITLAB_HOST'])"]
+            self.assertEqual(forge.run("api", "x").strip(), "forge.example")
+            self.assertEqual(forge.path, "group/repo")
+        finally:
+            del os.environ["GITLAB_HOST"]
+
+    def test_conformity_checks_the_ci_and_the_runners_that_would_take_it(self):
+        import agentic as core
+        import agentic_conformity
+        cfg = core.load_config(self.root)
+        self.assertIn("no CI file", " ".join(agentic_conformity.ci_items(self.root, cfg)))
+        with open(os.path.join(self.root, ".gitlab-ci.yml"), "w", encoding="utf-8") as f:
+            f.write("check:\n  image: python:3.12\n  script:\n    - x\n")
+        db = {"issues": {}, "mrs": {}, "calls": []}
+        db.update(runners=[{"id": 7, "tag_list": ["docker"], "run_untagged": False}], pipelines_must_succeed=False)
+        with open(self.db, "w", encoding="utf-8") as f:
+            json.dump(db, f)
+        items = " ".join(agentic_conformity.ci_items(self.root, cfg))
+        self.assertIn("Pipelines must succeed", items)
+        self.assertIn("would stay pending", items)
+        self.assertIn("docker", items)
+        with open(os.path.join(self.root, ".gitlab-ci.yml"), "a", encoding="utf-8") as f:
+            f.write("  tags: [docker]\n")
+        self.assertNotIn("pending", " ".join(agentic_conformity.ci_items(self.root, cfg)))
+
     # ---- features and their issue ------------------------------------------------------
 
     def test_start_creates_the_issue_and_pushes_the_branch_from_dev(self):
@@ -652,6 +683,8 @@ class CI(unittest.TestCase):
             self.assertIn(cmd, text)
         self.assertLess(text.index("cmake --build"), text.index("pytest"))  # build, then check
         self.assertIn("$CI_OPEN_MERGE_REQUESTS", text)  # one pipeline per push
+        self.assertNotIn("tags:", text)
+        self.assertIn("  tags: [docker]\n", agentic_ci.ci_file("gitlab", dict(self.cfg, ci_tags=["docker"]), self.root, "python")[1])
         self.assertNotIn("agentic", text)  # a shared repository names no tool
         _, text, _ = agentic_ci.ci_file("github", self.cfg, self.root, "zephyr")
         self.assertIn("container: ghcr.io/zephyrproject-rtos/ci:", text)
