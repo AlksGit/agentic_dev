@@ -10,7 +10,7 @@ Usage:
   agentic tick ID ACk --by reviewer|user --evidence "..."
   agentic close ID                      mark done, move to done/, regenerate the index
   agentic current                       print the task id of the current branch
-  agentic answer Q "réponse"            record an answer in QUEUE.md, unblock what it frees
+  agentic answer Q "réponse" [--source S] record an answer in QUEUE.md, unblock what it frees
   agentic feature start|list|sync|set|finish|mr|merge   features (workflow features; agentic feature -h)
   agentic conformity [DIR]              what the project lacks against its model repository (conformity_template)
   agentic preview [TASK ...] [--open]   one validation page of the deliveries waiting for the user

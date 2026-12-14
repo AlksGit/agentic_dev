@@ -70,7 +70,8 @@ class FeaturesRunner(Runner):
 
     def transact(self, label, op):
         try:
-            return True, op(self.home)
+            with work.QueueLock(self.root, say=lambda m: None):  # agentic answer writes the same files
+                return True, op(self.home)
         except Abort as e:
             return False, str(e)
 

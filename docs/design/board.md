@@ -91,11 +91,46 @@ Un projet silencieux depuis longtemps est grisé, pas caché.
   `events.jsonl`), les autres depuis leur branche d'état.
 - **L'API**, pour le dépôt du tableau de bord :
   - `GET /api/projects` : une ligne par projet (`id`, `name`, `url`, `source` local ou remote,
-    `counts`, `pending`, `published`, `runner.running`, `runner.last_event`, `error`) ;
+    `counts`, `pending`, `published`, `runner.running`, `runner.last_event`, `error`,
+    `answerable`, `answer_blocked`) ;
   - `GET /api/projects/<id>/state` : l'export (contrat v1) ;
-  - `GET /api/projects/<id>/events?n=100` : les derniers événements du runner.
+  - `GET /api/projects/<id>/events?n=100` : les derniers événements du runner ;
+  - `GET /api/session` : `{"token": "…"}`, le jeton que le tableau de bord renvoie pour écrire ;
+  - `POST /api/projects/<id>/answer` : répond à une question de la file (D-042, ci-dessous).
 - **Même origine, pas de CORS** : seul 127.0.0.1 écoute, et une page d'un autre site ne peut
   pas lire les données. Le tableau de bord est donc servi par `agentic board` lui-même
   (`--ui <dossier de son build>`). Sans `--ui`, il prend le build rangé dans le dossier de
   données de l'utilisateur (`%LOCALAPPDATA%genticoard-ui`, `~/.local/share/agentic/board-ui`),
   s'il y en a un ; sinon, une simple liste des projets.
+- **Répondre depuis le tableau de bord (D-042)**, en complément de `/agentic:decide` :
+  - **Quand afficher les boutons** : la ligne du projet a `answerable: true`. Sinon
+    `answer_blocked` dit pourquoi, en français (pas de clone local sur cette machine, clone sans
+    configuration) : l'afficher à la place des boutons.
+  - **Requête** : `POST /api/projects/<id>/answer`, en-têtes `Content-Type: application/json` et
+    `X-Agentic-Token: <jeton de /api/session>`, corps
+    `{"question": "D3", "answer": "<texte>", "validated": true}`. `answer` est le texte d'une
+    option ou un texte libre (« Refusé : … » suivi de ce que l'utilisateur a écrit). `validated`
+    ne sert qu'aux questions `V` : `true` quand l'utilisateur valide.
+  - **Ce que fait le serveur**, comme `/agentic:decide` : la réponse dans `QUEUE.md` (suffixée
+    `· board` après la date), copiée dans le Contexte des tâches bloquées, les tâches libérées ;
+    pour une question `V` que le runner n'a pas posée et `validated: true`, le critère coché
+    (`--by user`) ; un commit `Answer <id> (board)` sur la branche d'intégration ; un publish.
+    Une question posée par le runner reçoit la réponse seule : le runner coche, merge ou
+    reprend. En mode `features`, la file est locale : ni commit, ni publish de la file.
+  - **Réponse 200** : `{"question", "answered": true, "ticked": "TASK-3-AC2" ou "",
+    "freed": [ids], "committed": "<sha court>" ou ""}`. Relire ensuite
+    `/api/projects/<id>/state`.
+  - **Échecs** : `{"error": <code>, "message": <texte français à afficher>}`. 400
+    `bad_request` ; 403 `forbidden` (jeton, origine ou hôte refusés) ; 404 `unknown_project`,
+    `unknown_question` ; 409 `already_answered` (relire l'état), `not_answerable`,
+    `dirty_checkout` (le dossier sur la branche d'intégration a des modifications non
+    commitées dans les tâches), `conflict` (la branche a bougé : réessayer),
+    `no_integration_branch` ; 422 `empty_answer` ; 500 pour le reste.
+  - **Sécurité** : 127.0.0.1 seulement ; écriture refusée sans le jeton (une page d'un autre
+    site ne peut pas le lire, et l'en-tête personnalisé exige un preflight que le serveur
+    n'accorde pas), avec un `Host` autre que `127.0.0.1:<port>` ou `localhost:<port>` (DNS
+    rebinding), ou un `Origin` autre que le serveur lui-même.
+  - **Concurrence** : le commit se fait dans un worktree à part, à la pointe de la branche
+    d'intégration ; la branche avance comme le runner la fait avancer (fast-forward du dossier
+    qui l'a, sinon mise à jour qui échoue si elle a bougé). `agentic answer` et les écritures
+    locales du runner passent par un même verrou de file (`<git dir>/agentic/queue.lock`).

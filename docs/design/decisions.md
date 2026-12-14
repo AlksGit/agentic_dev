@@ -3,6 +3,20 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-042 · On répond aussi depuis le tableau de bord — acceptée
+- **Contexte** : `/agentic:decide` demande d'ouvrir Claude dans le projet ; le tableau de bord
+  montre déjà les questions de tous les projets d'un hub.
+- **Alternatives** : tableau de bord en lecture seule ; écrire aussi les projets sans clone
+  local, par un clone temporaire et un push ; protéger l'écriture par l'origine seule.
+- **Justification** : `POST /api/projects/<id>/answer` fait ce que fait decide, par les mêmes
+  commandes (`agentic answer`, `agentic tick`), avec la même règle pour les questions du
+  runner. Seuls les projets clonés sur la machine : pousser sur la branche d'intégration d'un
+  dépôt partagé depuis un serveur local ajoute identifiants, conflits et nettoyage pour peu de
+  gain. Jeton plus contrôle de `Host` et d'`Origin` : chacun ferme une attaque différente, pour
+  quelques lignes. La source (`board`) se lit dans la ligne de réponse et le commit ; l'auteur
+  est celui du commit.
+- **Réversibilité** : haute (une route).
+
 ## D-041 · En mode features, une feature ne se merge qu'avec une CI verte — acceptée
 - **Contexte** : `dev` doit rester testé. La vérification locale (verify, merge du runner,
   checkout propre de `feature mr`) tourne sur le poste du développeur ; rien ne prouvait aux
