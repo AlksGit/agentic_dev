@@ -259,6 +259,13 @@ class Server(http.server.ThreadingHTTPServer):
         self.hub, self.ui = hub, ui
         self.token = secrets.token_urlsafe(24)
 
+    def handle_error(self, request, client_address):
+        """A page closed or reloaded while it was answered is no error: only the rest is printed."""
+        import sys
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):

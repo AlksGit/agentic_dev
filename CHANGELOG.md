@@ -4,6 +4,10 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.10.3
+- `agentic board` n'affiche plus de trace d'erreur quand le navigateur coupe une connexion
+  (page rechargée ou fermée pendant la réponse) ; les vraies erreurs restent affichées.
+
 ## 0.10.2
 - Pendant une session, une commande qui tourne depuis plus de 2 minutes (ou une longue
   réflexion) donne un signe de vie : « TASK-n : npm test (depuis 5 min) » dans le terminal
