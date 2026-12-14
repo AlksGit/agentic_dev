@@ -154,6 +154,8 @@ class Features(FeaturesBase):
     def test_conformity_checks_the_ci_and_the_runners_that_would_take_it(self):
         import agentic as core
         import agentic_conformity
+        # a forge URL: a local path has no host, so nothing would be asked of the forge
+        sh(self.root, "git", "remote", "set-url", "origin", "git@forge.example:group/repo.git")
         cfg = core.load_config(self.root)
         self.assertIn("no CI file", " ".join(agentic_conformity.ci_items(self.root, cfg)))
         with open(os.path.join(self.root, ".gitlab-ci.yml"), "w", encoding="utf-8") as f:
