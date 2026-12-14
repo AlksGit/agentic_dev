@@ -106,7 +106,6 @@ l'utilisateur, pas du projet.
 | `decisions_log` | `docs/decisions.md` |
 | `check_command` | `pytest -q` |
 | `build_command` | `make` |
-| `generated_paths` | `build/`, `gen/` |
 | `delivery_language` | `fr` |
 | `autonomy_level` | `1` |
 | `runner_budget` | 40 tours, 3 $ par tâche |
