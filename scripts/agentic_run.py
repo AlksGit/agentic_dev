@@ -284,6 +284,27 @@ class Session(threading.Thread):
         self.command = command
         self.result_text, self.cost, self.turns, self.subtype, self.error = "", 0.0, 0, "", ""
         self.proc = None
+        self.running = {}  # tool_use id -> (tool, detail, started): commands not answered yet
+        self.heard = self.pulsed = time.time()
+
+    PULSE = 120  # seconds of silence before the runner says what the session is doing
+
+    def pulse(self):
+        """A sign of life while a command runs long, or while the model thinks: the log and the
+        board show what the session does, not only when it last did something."""
+        now = time.time()
+        if now - max(self.heard, self.pulsed) < self.PULSE:
+            return
+        self.pulsed = now
+        if self.running:
+            tool, detail, started = min(self.running.values(), key=lambda v: v[2])
+            minutes = int((now - started) // 60)
+            self.runner.emit("busy", self.task_id, tool=tool, detail=detail, minutes=minutes)
+            self.runner.say(f"en cours depuis {minutes} min : {tool} {detail}", self.task_id)
+        else:
+            minutes = int((now - self.heard) // 60)
+            self.runner.emit("busy", self.task_id, tool="", detail="réflexion", minutes=minutes)
+            self.runner.say(f"réfléchit depuis {minutes} min", self.task_id)
 
     def run(self):
         r = self.runner
@@ -320,10 +341,16 @@ class Session(threading.Thread):
         except ValueError:
             return
         r, tid = self.runner, self.task_id
+        self.heard = time.time()
+        if evt.get("type") == "user":
+            for part in (evt.get("message") or {}).get("content") or []:
+                if isinstance(part, dict) and part.get("type") == "tool_result":
+                    self.running.pop(part.get("tool_use_id"), None)
         if evt.get("type") == "assistant":
             for part in (evt.get("message") or {}).get("content") or []:
                 if part.get("type") == "tool_use":
                     detail = summarize_tool(part.get("name"), part.get("input"))
+                    self.running[part.get("id")] = (part.get("name"), detail, time.time())
                     r.emit("tool", tid, tool=part.get("name"), detail=detail)
                     r.say(f"{part.get('name')} {detail}", tid)
                 elif part.get("type") == "text" and part.get("text", "").strip():
@@ -962,7 +989,9 @@ class Runner:
     def step(self):
         acted = False
         for tid, s in list(self.sessions.items()):
-            if not s.is_alive():
+            if s.is_alive():
+                s.pulse()
+            else:
                 del self.sessions[tid]
                 self.on_session_end(tid, s)
                 acted = True

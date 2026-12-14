@@ -63,10 +63,17 @@ def installed_from_marketplace():
     return "plugins" in parts and "cache" in parts
 
 
+# Deny rules an older setup wrote and the plugin no longer wants: git branch -d deletes only a
+# merged branch, the cleanup after a merge.
+RETIRED_DENY = ("Bash(git branch -d *)", "Bash(git branch --delete *)")
+
+
 def merge_settings(current, template, marketplace=True):
-    """Add the template's deny rules, marketplace and enabled plugin; keep everything else."""
+    """Add the template's deny rules, marketplace and enabled plugin, drop the retired rules;
+    keep everything else."""
     out = json.loads(json.dumps(current))
     deny = out.setdefault("permissions", {}).setdefault("deny", [])
+    deny[:] = [rule for rule in deny if rule not in RETIRED_DENY]
     for rule in template["permissions"]["deny"]:
         if rule not in deny:
             deny.append(rule)

@@ -191,7 +191,8 @@ class Setup(Base):
     def test_idempotent_and_merges(self):
         os.makedirs(os.path.join(self.root, ".claude"))
         with open(os.path.join(self.root, ".claude", "settings.json"), "w") as f:
-            json.dump({"permissions": {"allow": ["Bash(ls *)"], "deny": ["Bash(rm *)"]}, "model": "x"}, f)
+            json.dump({"permissions": {"allow": ["Bash(ls *)"], "deny": ["Bash(rm *)", "Bash(git branch -d *)"]},
+                       "model": "x"}, f)
         with open(os.path.join(self.root, "CLAUDE.md"), "w", encoding="utf-8") as f:
             f.write("# Mon projet\n\nRègles maison.\n")
         self.cli(*self.ARGS)
@@ -199,6 +200,8 @@ class Setup(Base):
         self.assertEqual(settings["model"], "x")
         self.assertEqual(settings["permissions"]["allow"], ["Bash(ls *)"])
         self.assertIn("Bash(rm *)", settings["permissions"]["deny"])
+        self.assertNotIn("Bash(git branch -d *)", settings["permissions"]["deny"])  # retired: a merged branch's cleanup
+        self.assertIn("Bash(git branch -D *)", settings["permissions"]["deny"])
         self.assertTrue(self.read("CLAUDE.md").startswith("# Mon projet\n\nRègles maison.\n"))
         code, out = self.cli(*self.ARGS)
         self.assertIn("nothing to do", out)

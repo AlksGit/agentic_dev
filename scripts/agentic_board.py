@@ -153,8 +153,14 @@ def tail_events(path, n):
 
 
 def runner_info(events):
-    """running: started and not stopped, with an event in the last 10 minutes."""
+    """running: started and not stopped, with an event in the last 10 minutes. doing: what a
+    session has been doing for a while (a long command, or thinking), from its last 'busy'."""
     last = events[-1]["ts"] if events else ""
+    doing = ""
+    if events and events[-1].get("type") == "busy":
+        e = events[-1]
+        what = f"{e.get('tool')} {e.get('detail')}".strip() if e.get("tool") else e.get("detail", "")
+        doing = f"{e.get('task')} : {what[:120]} (depuis {e.get('minutes', 0)} min)"
     marks = [e["type"] for e in events if e.get("type") in ("runner_start", "runner_stop")]
     running = bool(marks) and marks[-1] == "runner_start"
     if running and last:
@@ -163,7 +169,7 @@ def runner_info(events):
             running = age < 600
         except ValueError:
             pass
-    return {"running": running, "last_event": last}
+    return {"running": running, "last_event": last, "doing": doing if running else ""}
 
 
 def live_state(folder):

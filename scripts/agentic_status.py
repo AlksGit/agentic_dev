@@ -30,7 +30,8 @@ def runner_line(state, info, now=None):
     active = [k for k, v in state["runner"]["tasks"].items() if v.get("status") == "running"]
     if info["running"]:
         doing = f", session sur {', '.join(active)}" if active else ", au repos"
-        return f"Runner : tourne{doing} (dernier événement {ago(info['last_event'], now)})"
+        line = f"Runner : tourne{doing} (dernier événement {ago(info['last_event'], now)})"
+        return line + (f"\n  en cours : {info['doing']}" if info.get("doing") else "")
     return f"Runner : arrêté (dernier événement {ago(info['last_event'], now)})"
 
 

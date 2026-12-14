@@ -1,4 +1,5 @@
 """The runner end to end, on a throwaway repository, with fake_claude.py as the session."""
+import datetime
 import io
 import json
 import os
@@ -6,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 
@@ -286,6 +288,33 @@ class Chaining(RunnerTest):
         state = self.run_once("--level", "2")
         self.assertEqual(state["TASK-001"]["status"], "merged", self.out)
         self.assertIn("reprise", self.out)
+
+    def test_a_long_command_is_reported_with_what_it_is(self):
+        events = []
+
+        class Quiet:
+            def emit(self, kind, tid, **k):
+                events.append(dict(k, type=kind, task=tid))
+
+            def say(self, *a):
+                pass
+
+        s = agentic_run.Session(Quiet(), "TASK-001", self.root, 1, "")
+        s.handle(json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "npm test"}}]}}))
+        s.pulse()
+        self.assertEqual([e["type"] for e in events], ["tool"])  # too soon
+        s.heard -= 300
+        s.pulsed -= 300
+        s.running["t1"] = ("Bash", "npm test", time.time() - 300)
+        s.pulse()
+        self.assertEqual((events[-1]["type"], events[-1]["detail"], events[-1]["minutes"]), ("busy", "npm test", 5))
+        import agentic_board
+        events[-1]["ts"] = datetime.datetime.now().isoformat(timespec="seconds")
+        info = agentic_board.runner_info([{"type": "runner_start", "ts": events[-1]["ts"]}, events[-1]])
+        self.assertIn("npm test (depuis 5 min)", info["doing"])
+        s.handle(json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1"}]}}))
+        self.assertEqual(s.running, {})
 
     def test_an_idle_runner_gives_a_sign_of_life_every_five_minutes(self):
         self.commit()

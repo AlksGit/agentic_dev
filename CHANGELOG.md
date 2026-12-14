@@ -4,6 +4,17 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.10.2
+- Pendant une session, une commande qui tourne depuis plus de 2 minutes (ou une longue
+  réflexion) donne un signe de vie : « TASK-n : npm test (depuis 5 min) » dans le terminal
+  du runner, dans `agentic status` et dans le board (`runner.doing`). Un runner qui travaille
+  ne passe plus pour bloqué.
+- `git branch -d` est permis : il ne supprime qu'une branche mergée, le ménage après un merge.
+  `-D`, `--force`, `-M` et `-C` restent bloqués. `agentic setup` retire l'ancienne règle des
+  projets existants.
+- Le skill dev : dans un projet avec un environnement virtuel, toute commande Python passe
+  par lui (leçon d'une rétro).
+
 ## 0.10.1
 - Le hook de fin de session ne meurt plus en silence sur une vérification longue : il a
   25 minutes (sur les 30 que Claude Code lui laisse). Au-delà, ou si une autre vérification

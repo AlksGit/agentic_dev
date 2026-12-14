@@ -110,8 +110,10 @@ def check_git(args, branch, integration, protected=(), push_free=False):
                           "git restore --staged <path> is allowed.")
     if sub == "switch" and ("f" in flags or long_ & {"--force", "--discard-changes"}):
         return DENY, "git switch --force discards changes and is blocked."
-    if sub == "branch" and (flags & set("dDfMC") or long_ & {"--delete", "--force"}):
-        return DENY, "Deleting or force-moving a branch is blocked. Ask the user."
+    # -d deletes a merged branch only (git refuses the others): cleaning up after a merge.
+    if sub == "branch" and (flags & set("DfMC") or long_ & {"--force"}):
+        return DENY, ("Force-deleting or force-moving a branch is blocked: git branch -d deletes a "
+                      "merged branch. Ask the user for the rest.")
     if sub == "stash" and rest[:1] in (["drop"], ["clear"]):
         return DENY, "git stash drop/clear loses work and is blocked."
     if sub == "worktree" and rest[:1] == ["remove"] and ("f" in flags or "--force" in long_):
