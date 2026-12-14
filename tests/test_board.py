@@ -8,7 +8,7 @@ import tempfile
 import threading
 import urllib.error
 import urllib.request
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 from test_runner import RunnerTest, agentic, git
 
@@ -177,6 +177,24 @@ class Board(RunnerTest):
         self.assertEqual(len(events), 2)
         self.assertEqual(self.get("/api/projects/nope/state")[0], 404)
         self.assertIn("Hub pro", self.get("/")[1])
+
+    def test_a_page_that_hangs_up_is_no_error(self):
+        srv = agentic_board.Server(agentic_board.Hub("pro"), 0)
+        err = io.StringIO()
+        try:
+            with redirect_stderr(err):
+                try:
+                    raise ConnectionAbortedError(10053, "aborted")
+                except ConnectionAbortedError:
+                    srv.handle_error(None, ("127.0.0.1", 1))
+                try:
+                    raise ValueError("a real bug")
+                except ValueError:
+                    srv.handle_error(None, ("127.0.0.1", 1))
+        finally:
+            srv.server_close()
+        self.assertNotIn("ConnectionAbortedError", err.getvalue())
+        self.assertIn("a real bug", err.getvalue())
 
     def test_serves_a_dashboard_folder_and_nothing_around_it(self):
         agentic_board.write_hub("pro", [{"url": self.remote, "local": ""}])
