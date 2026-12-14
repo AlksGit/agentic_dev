@@ -91,7 +91,9 @@ Un projet silencieux depuis longtemps est grisé, pas caché.
   `events.jsonl`), les autres depuis leur branche d'état.
 - **L'API**, pour le dépôt du tableau de bord :
   - `GET /api/projects` : une ligne par projet (`id`, `name`, `url`, `source` local ou remote,
-    `counts`, `pending`, `published`, `runner.running`, `runner.last_event`, `error`,
+    `counts`, `pending`, `published`, `runner.running`, `runner.last_event`, `runner.doing`
+    (ce qu'une session fait depuis plus de 2 minutes : une commande longue ou la réflexion,
+    vide sinon), `error`,
     `answerable`, `answer_blocked`) ;
   - `GET /api/projects/<id>/state` : l'export (contrat v1) ;
   - `GET /api/projects/<id>/events?n=100` : les derniers événements du runner ;

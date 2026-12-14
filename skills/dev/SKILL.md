@@ -45,6 +45,8 @@ Talk to the user in French, short; code, comments, identifiers and commits in En
   loosen. A test that is itself wrong: a `D` question first (runner: a `blocked` result).
 - The check command runs the whole suite, never only the tests of the change.
 - A change to what a user sees or does updates its user help or docs in the same commit.
+- A project with a virtual environment (`.venv`, `venv`): every `python`, `pip` and test
+  command goes through it, never through the system's Python.
 - Tests that need real hardware, a network service or a paid API stay out of the check
   command: a named target, run when the task asks for it.
 - Remote names come from `git remote` or `.claude/agentic.json`; never assume `origin`.

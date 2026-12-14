@@ -73,7 +73,7 @@ tenu par le subagent en lecture seule, la validation par une question à choix.
 
 ### `permissions.deny` (tient dans tous les modes)
 
-`git reset`, `git clean`, `git checkout --`, `git branch -d/-D`, `git stash drop`,
+`git reset`, `git clean`, `git checkout --`, `git branch -D` (`-d`, qui ne supprime qu'une branche mergée, est permis), `git stash drop`,
 `git push --force` et `-f`, `git rebase`, push vers la branche d'intégration.
 
 ### Hooks
