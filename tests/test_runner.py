@@ -287,6 +287,20 @@ class Chaining(RunnerTest):
         self.assertEqual(state["TASK-001"]["status"], "merged", self.out)
         self.assertIn("reprise", self.out)
 
+    def test_an_idle_runner_gives_a_sign_of_life_every_five_minutes(self):
+        self.commit()
+        runner = agentic_run.Runner(self.root, agentic.load_config(self.root), ["--level", "2"], claude_cmd=FAKE)
+        emitted = []
+        runner.emit = lambda kind, *a, **k: emitted.append(kind)
+        with redirect_stdout(io.StringIO()):
+            runner.prepare()
+            runner.idle_report()
+            runner.idle_report()  # nothing changed, too soon
+            self.assertEqual(emitted, ["idle"])
+            runner.idle_at -= 300
+            runner.idle_report()
+        self.assertEqual(emitted, ["idle", "idle"])
+
     def test_a_task_started_by_hand_is_left_alone(self):
         self.task("001")
         self.commit()

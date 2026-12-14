@@ -323,6 +323,15 @@ class FeaturesRunner(Runner):
         self.save()
         return acted
 
+    def task_file(self, tid, st):
+        """Task files stay in the main checkout, out of git: not in the session's worktree."""
+        tasks_dir = core.tasks_path(self.root, self.cfg)
+        for d in (tasks_dir, os.path.join(tasks_dir, "done")):
+            for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+                if name.startswith(tid + "-") and name.endswith(".md"):
+                    return os.path.join(d, name).replace("\\", "/")
+        return ""
+
     def body_path(self, key):
         return os.path.join(self.dir, f"merge-request-{key}.md")
 
@@ -337,7 +346,8 @@ class FeaturesRunner(Runner):
                  "Do the delivery steps of the skill's 'Features workflow' section, up to the merge request,",
                  f"which the runner opens: merge {self.fremote()}/{f['base']} into this branch (resolve any",
                  "conflict here), then the checklist items the author owns, one commit each. Then write the",
-                 f"repository's merge request template, filled in, to {self.body_path(key)}.",
+                 f"repository's merge request template, filled in, to {self.body_path(key)}: tick only what",
+                 "you checked, and leave the name of who ticked the list empty: the user signs it.",
                  f"Never run `agentic feature mr` or `merge`, never push.",
                  "Your last line is the AGENTIC-RESULT line of runner mode."]
         if st.get("note"):

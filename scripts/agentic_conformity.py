@@ -104,7 +104,22 @@ def ci_items(root, cfg):
     if needs is False:
         items.append("the forge merges a merge request whose pipeline failed: the maintainer turns on "
                      "Settings > Merge requests > Pipelines must succeed")
+    gitlab_ci = os.path.join(root, ".gitlab-ci.yml")
+    if os.path.exists(gitlab_ci) and needs is not None:
+        gap = agentic_feature.Forge(root, cfg).runner_gap(job_tags(gitlab_ci))
+        if gap:
+            items.append(f"the pipeline would stay pending: {gap}")
     return items
+
+
+def job_tags(path):
+    """The tags of the CI file's jobs, from `tags: [a, b]` lines: the CI agentic writes."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    tags = set()
+    for m in re.finditer(r"^\s+tags:\s*\[([^\]]*)\]", text, re.M):
+        tags |= {t.strip().strip("'\"") for t in m.group(1).split(",") if t.strip()}
+    return sorted(tags)
 
 
 def main(root, cfg, args):

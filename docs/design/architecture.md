@@ -118,6 +118,8 @@ l'utilisateur, pas du projet.
 | `forge`, `forge_remote` | `gitlab` ou `github`, et le remote où vivent issues et merge requests ; vides : déduits du remote |
 | `feature_branch` | `feature/{issue}-{slug}` |
 | `conformity_template` | vide par défaut ; le dossier du dépôt modèle que le projet suit : `agentic conformity` en liste les écarts (D-039) |
+| `ci_required` | `true` par défaut ; en mode `features`, `agentic feature merge` attend un pipeline vert sur le commit vérifié (D-041) |
+| `ci_tags` | vide par défaut ; les tags du job de CI GitLab, quand les runners de l'instance ne prennent que des jobs tagués |
 
 En mode `features`, ce fichier, les tâches et la file ne sont pas versionnés : ils vivent dans
 le checkout principal, et les worktrees les y lisent.

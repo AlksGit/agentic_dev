@@ -50,21 +50,13 @@ def draft(prompt):
     finish("<<<AGENTIC-DRAFT" + chr(10) + body + chr(10) + "AGENTIC-DRAFT>>>")
 
 
-def tasks_dir():
-    """tasks/ in the worktree, or the main checkout's local folder (features workflow)."""
-    if os.path.isdir("tasks"):
-        return "tasks"
-    common = run("git", "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()
-    return os.path.join(os.path.dirname(common), ".claude", "agentic", "tasks")
-
-
 def delivery(prompt):
     emit(type="system", subtype="init")
     with open("CHANGELOG.md", "a", encoding="utf-8") as f:
         f.write("- delivered\n")
     run("git", "add", "CHANGELOG.md")
     run("git", "commit", "-q", "-m", "Add the changelog line")
-    body = re.search(r"filled in, to (.+?)\.\s*$", prompt, re.M).group(1)
+    body = re.search(r"filled in, to (.+?\.md)", prompt).group(1)
     with open(body, "w", encoding="utf-8") as f:
         f.write("## Forme\n\n- [x] Issue liée\n- [ ] Version attribuée\n")
     finish("AGENTIC-RESULT: delivered")
@@ -80,8 +72,7 @@ def main():
         return
     tid = re.search(r"TASK-\d+", prompt).group(0)
     emit(type="system", subtype="init")
-    folder = tasks_dir()
-    path = next(os.path.join(folder, n) for n in os.listdir(folder) if n.startswith(tid + "-"))
+    path = re.search(r"^Its task file: (.+)$", prompt, re.M).group(1)  # the runner names it
     with open(path, encoding="utf-8") as f:
         text = f.read()
     mode = re.search(r"^fake: (\w+)", text, re.M).group(1)

@@ -97,6 +97,8 @@ def gitlab(cfg, stack, root):
              "check:",
              "  stage: test",
              f"  image: {img}"]
+    if cfg.get("ci_tags"):  # the runners of some instances take only tagged jobs
+        lines.append(f"  tags: [{', '.join(cfg['ci_tags'])}]")
     if stack == "nrf":
         lines.append("  # The image sets the toolchain in bash sessions: west not found means wrapping the "
                      "commands in bash -lc '...'.")

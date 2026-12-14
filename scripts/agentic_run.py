@@ -367,7 +367,7 @@ class Runner:
         self.state.setdefault("tasks", {})
         self.sessions = {}
         self.refused = {}  # task id -> integration tip when it was refused; retried once it moves
-        self.idle_key = None
+        self.idle_key, self.idle_at = None, 0.0
         self.lock = threading.Lock()
         # Shared project: claims and merges go to this remote first, so git arbitrates
         # between the runners of several people (collaboration.md).
@@ -725,9 +725,20 @@ class Runner:
         lines = [f"Use the agentic dev skill (Skill tool, `agentic:dev`) to work on {tid}, in runner mode.",
                  f"You run headless, launched by `agentic run`: {tid} is already claimed and you are on its",
                  f"branch `{st['branch']}` in its own worktree. Follow the skill's 'Runner mode' section."]
+        path = self.task_file(tid, st)
+        if path:
+            lines.append(f"Its task file: {path}")
         if st.get("note"):
             lines += ["", "Since the last session:", st["note"]]
         return "\n".join(lines) + "\n"
+
+    def task_file(self, tid, st):
+        """The task file the session works with: the one on the task's branch."""
+        tasks_dir = core.tasks_path(self.wt(st), self.cfg)
+        for name in sorted(os.listdir(tasks_dir)) if os.path.isdir(tasks_dir) else []:
+            if name.startswith(tid + "-") and name.endswith(".md"):
+                return os.path.join(tasks_dir, name).replace("\\", "/")
+        return ""
 
     def launch(self, tid, st):
         # Count sessions since the last progress (a delivery that passed the checks, or an
@@ -1012,8 +1023,11 @@ class Runner:
         busy = [tid for tid, st in self.state["tasks"].items() if st.get("status") == "merging"]
         key = (tuple(sorted(waiting)), tuple(busy), tuple(sorted(self.refused)))
         if key == self.idle_key:
+            if time.time() - self.idle_at >= 300:  # a sign of life: status and board call a silent runner stopped
+                self.idle_at = time.time()
+                self.emit("idle", waiting=sorted(waiting), refused=sorted(self.refused))
             return
-        self.idle_key = key
+        self.idle_key, self.idle_at = key, time.time()
         self.emit("idle", waiting=sorted(waiting), refused=sorted(self.refused))
         if waiting:
             items = ", ".join(f"{q} ({', '.join(ids)})" for q, ids in sorted(waiting.items()))

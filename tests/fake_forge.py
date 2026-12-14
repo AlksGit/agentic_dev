@@ -23,6 +23,17 @@ def main(argv):
     path = os.environ["AGENTIC_FAKE_FORGE_DB"]
     db = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {"issues": {}, "mrs": {}, "calls": []}
     db["calls"].append(args)
+    if args[0] == "api":  # GitLab's REST API: the project's settings and runners
+        target = args[-1].split("?")[0]
+        runners = db.get("runners", [{"id": 1, "tag_list": [], "run_untagged": True}])
+        if target.endswith("/runners"):
+            out = json.dumps([{"id": r["id"], "active": True} for r in runners])
+        elif target.startswith("runners/"):
+            out = json.dumps(next(r for r in runners if str(r["id"]) == target.split("/")[1]))
+        else:
+            out = json.dumps({"only_allow_merge_if_pipeline_succeeds": db.get("pipelines_must_succeed", True)})
+        sys.stdout.write(out)
+        return 0
     obj, verb = args[0], args[1]
     base = "https://forge.example/group/repo"
     out = ""

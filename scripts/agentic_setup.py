@@ -5,7 +5,7 @@
                 [--preview "cmd that renders what the user looks at"] [--preview-open FILE|URL] [--shared-remote NAME]
                 [--state-remote NAME] [--issues github] [--issue-trusted login,login]
                 [--skills django-web,embedded-stm32] [--design docs/design] [--hub pro|perso]
-                [--private-names "Client,Product"] [--ci github|gitlab|none] [--ci-stack python|stm32|zephyr|nrf|generic] [--dry-run] [--marketplace|--no-marketplace]
+                [--private-names "Client,Product"] [--ci github|gitlab|none] [--ci-stack python|stm32|zephyr|nrf|generic] [--ci-tags "docker"] [--dry-run] [--marketplace|--no-marketplace]
                 [--workflow direct|features] [--forge gitlab|github] [--forge-remote NAME]
                 [--feature-branch "feature/{issue}-{slug}"] [--template DIR]
 
@@ -93,7 +93,8 @@ OPTIONS = {"--integration": ("integration_branch", str), "--tasks-dir": ("tasks_
            "--issues": ("issue_host", str), "--issue-trusted": ("issue_trusted", as_names),
            "--private-names": ("private_names", as_names), "--level": ("autonomy_level", int),
            "--workflow": ("workflow", str), "--forge": ("forge", str), "--forge-remote": ("forge_remote", str),
-           "--feature-branch": ("feature_branch", str), "--template": ("conformity_template", str)}
+           "--feature-branch": ("feature_branch", str), "--template": ("conformity_template", str),
+           "--ci-tags": ("ci_tags", as_names)}
 LOCAL = ".claude/agentic"  # where the features workflow keeps tasks and decisions, git-ignored
 
 
