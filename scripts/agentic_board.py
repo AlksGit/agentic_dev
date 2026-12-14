@@ -14,10 +14,15 @@ live from it instead: its state from the task files, its events as the runner wr
       --ui defaults to the build in the user data folder (agentic/board-ui), when there is one
 
 Serves on 127.0.0.1 only, same origin, no CORS: a web page elsewhere cannot read it.
-  /api/projects                 the selector: one line per project
-  /api/projects/<id>/state      its `agentic export` (contract v1), plus `published`
-  /api/projects/<id>/events     its last runner events (?n=100)
-  /                             --ui FOLDER (a dashboard build) or a plain list
+  GET  /api/projects                 the selector: one line per project
+  GET  /api/projects/<id>/state      its `agentic export` (contract v1), plus `published`
+  GET  /api/projects/<id>/events     its last runner events (?n=100)
+  GET  /api/session                  the token the dashboard sends back to write
+  POST /api/projects/<id>/answer     answers a question of its queue, as /agentic:decide does
+  /                                  --ui FOLDER (a dashboard build) or a plain list
+A write needs the X-Agentic-Token header (a page elsewhere cannot read the token, and a custom
+header needs a preflight this server never grants), a Host of 127.0.0.1 or localhost (no DNS
+rebinding) and no Origin but this server's.
 """
 import datetime
 import html
@@ -25,6 +30,7 @@ import http.server
 import json
 import os
 import re
+import secrets
 import threading
 import time
 import webbrowser
@@ -225,8 +231,11 @@ class Hub:
 
     def summary(self, p):
         state, events, source, error = self.read(p, 300)
+        import agentic_board_answer as board_answer
+        why = board_answer.blocked(p)
         line = {"id": p["id"], "url": p["url"], "source": source, "error": error,
-                "name": (state or {}).get("project") or p["id"], "runner": runner_info(events)}
+                "name": (state or {}).get("project") or p["id"], "runner": runner_info(events),
+                "answerable": not why, "answer_blocked": why}
         if state:
             line.update(counts=state.get("counts", {}), generated_at=state.get("generated_at", ""),
                         published=state.get("published", {}),
@@ -242,6 +251,7 @@ class Server(http.server.ThreadingHTTPServer):
     def __init__(self, hub, port, ui=None):
         super().__init__(("127.0.0.1", port), Handler)
         self.hub, self.ui = hub, ui
+        self.token = secrets.token_urlsafe(24)
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -265,6 +275,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         hub = self.server.hub
         if parts == ["api", "projects"]:
             return self.send(200, [hub.summary(p) for p in hub.projects()])
+        if parts == ["api", "session"]:
+            return self.send(200, {"token": self.server.token})
         if len(parts) == 4 and parts[:2] == ["api", "projects"] and parts[3] in ("state", "events"):
             p = next((p for p in hub.projects() if p["id"] == parts[2]), None)
             if not p:
@@ -279,6 +291,50 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if parts:
             return self.send(404, {"error": "not found"})
         return self.send(200, plain_page(hub), "text/html; charset=utf-8")
+
+    def refuse(self, status, code, message):
+        return self.send(status, {"error": code, "message": message})
+
+    def trusted(self):
+        """The request comes from the dashboard this server serves, not from another site."""
+        port = self.server.server_address[1]
+        host = (self.headers.get("Host") or "").lower()
+        if host not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            return False
+        origin = (self.headers.get("Origin") or "").lower()
+        if origin and origin not in (f"http://127.0.0.1:{port}", f"http://localhost:{port}"):
+            return False
+        return secrets.compare_digest(self.headers.get("X-Agentic-Token") or "", self.server.token)
+
+    def do_POST(self):
+        from urllib.parse import unquote, urlparse
+        import agentic_board_answer as board_answer
+        parts = [unquote(p) for p in urlparse(self.path).path.strip("/").split("/") if p]
+        if not (len(parts) == 4 and parts[:2] == ["api", "projects"] and parts[3] == "answer"):
+            return self.refuse(404, "not_found", "Route inconnue.")
+        if not self.trusted():
+            return self.refuse(403, "forbidden", "Requête refusée : jeton ou origine invalide.")
+        p = next((p for p in self.server.hub.projects() if p["id"] == parts[2]), None)
+        if not p:
+            return self.refuse(404, "unknown_project", "Projet inconnu sur ce hub.")
+        why = board_answer.blocked(p)
+        if why:
+            return self.refuse(409, "not_answerable", why)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(min(length, 100_000)) or b"{}")
+            qid, text = str(body.get("question") or ""), body.get("answer")
+            validated = body.get("validated")
+        except (ValueError, AttributeError):
+            return self.refuse(400, "bad_request", "Corps JSON attendu : question, answer, validated.")
+        if not isinstance(text, str):
+            return self.refuse(422, "empty_answer", "La réponse est vide.")
+        try:
+            return self.send(200, board_answer.answer(p["local"], qid, text, validated is True))
+        except board_answer.Refused as e:
+            return self.refuse(e.status, e.code, e.message)
+        except SystemExit as e:
+            return self.refuse(500, "failed", str(e))
 
     def static(self, path):
         import mimetypes

@@ -324,6 +324,19 @@ class Features(FeaturesBase):
         # closed by agentic: "Closes #1" acts only when dev is the forge's default branch
         self.assertEqual(self.forge()["issues"]["1"]["state"], "closed")
 
+    def test_the_dashboard_answers_the_local_queue_without_a_commit(self):
+        import agentic_board_answer
+        with open(self.path("QUEUE.md"), "a", encoding="utf-8") as f:
+            f.write("\n## D1 · Sombre ou clair ?\n- débloque : TASK-001\n- posée : 2026-01-01 10:00, par pm\n- réponse :\n")
+        head = sh(self.root, "git", "rev-parse", "HEAD")
+        out = agentic_board_answer.answer(self.root, "D1", "Sombre")
+        self.assertEqual((out["answered"], out["committed"]), (True, ""))
+        with open(self.path("QUEUE.md"), encoding="utf-8") as f:
+            self.assertIn("réponse : Sombre (", f.read())
+        self.assertEqual(sh(self.root, "git", "rev-parse", "HEAD"), head)
+        with self.assertRaises(agentic_board_answer.Refused):
+            agentic_board_answer.answer(self.root, "D1", "Clair")
+
     def test_a_feature_merges_only_once_its_ci_is_green(self):
         self.start()
         self.task("TASK-001", "1")

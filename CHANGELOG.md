@@ -4,6 +4,15 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.10.0
+Répondre depuis le tableau de bord. `agentic board` accepte une réponse à une question de la
+file (`POST /api/projects/<id>/answer`), comme `/agentic:decide` : réponse écrite, tâches
+libérées, critère coché pour une question `V` validée hors runner, commit
+`Answer <id> (board)`, publish. Seulement pour un projet cloné sur la machine ; protégé par
+un jeton et des contrôles d'hôte et d'origine. `agentic answer --source` note d'où vient la
+réponse ; un verrou de file évite deux écritures à la fois. Le contrat est dans
+`docs/design/board.md`, section 7.
+
 ## 0.9.1
 Retours du premier essai réel du runner en mode `features`.
 - `glab` parle à l'hôte du remote même quand `GITLAB_HOST` vise une autre instance : la

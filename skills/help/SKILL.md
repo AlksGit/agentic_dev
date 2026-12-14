@@ -13,7 +13,7 @@ Answer in French. Show this table, then the "Maintenant" line.
 | remplacer l'ancien système d'agents du projet | `/agentic:migrate` |
 | une idée, cadrer, brainstormer, découper en tâches | `/agentic:pm <ton idée>` |
 | coder une tâche avec moi | `/agentic:dev TASK-<n>` |
-| répondre aux questions en attente | `/agentic:decide` |
+| répondre aux questions en attente | `/agentic:decide`, ou les boutons du tableau de bord (`agentic board`) pour un projet cloné sur la machine |
 | savoir où on en est | `/agentic:status` |
 | un travail sans code (vérifier une livraison, commander, répondre) | `/agentic:pm` (tâche sans code) |
 | tirer la leçon d'une tâche finie | `/agentic:retro` |

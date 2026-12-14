@@ -412,9 +412,11 @@ class CheckLock:
     a resource (a test database, a port, a device), and two runs at once fail for nothing.
     A lock left by a dead process, or older than twice the command timeout, is taken over."""
 
+    name, what, max_age = "verify.lock", "verification", None
+
     def __init__(self, root, wait=2.0, say=print):
         code, common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
-        self.path = os.path.join(common, "agentic", "verify.lock") if code == 0 else ""
+        self.path = os.path.join(common, "agentic", self.name) if code == 0 else ""
         self.wait, self.say = wait, say
 
     def holder(self):
@@ -442,14 +444,14 @@ class CheckLock:
                 if not pid and time.time() - os.path.getmtime(self.path) < 5:
                     time.sleep(0.1)  # being written by its owner
                     continue
-                if not pid_alive(pid) or time.time() - since > 2 * CMD_TIMEOUT:
+                if not pid_alive(pid) or time.time() - since > (self.max_age or 2 * CMD_TIMEOUT):
                     try:
                         os.remove(self.path)
                     except OSError:
                         pass
                     continue
                 if not told:
-                    self.say(f"waiting: another verification of this project runs (pid {pid})")
+                    self.say(f"waiting: another {self.what} of this project runs (pid {pid})")
                     told = True
                 time.sleep(self.wait)
 
@@ -459,6 +461,12 @@ class CheckLock:
                 os.remove(self.path)
             except OSError:
                 pass
+
+
+class QueueLock(CheckLock):
+    """One writer of the queue at a time: agentic answer (from decide or the dashboard) and
+    the runner's local writes in the features workflow. Held for a moment only."""
+    name, what, max_age = "queue.lock", "answer", 60
 
 
 def cmd_verify(root, cfg, tasks, queue, args):
@@ -574,19 +582,35 @@ def cmd_current(root, cfg, tasks, queue, args):
 
 
 def cmd_answer(root, cfg, tasks, queue, args):
+    """agentic answer Q "réponse" [--source board] [--if-unanswered]"""
+    args = list(args)
+    source = ""
+    if "--source" in args:
+        i = args.index("--source")
+        source = args[i + 1] if i + 1 < len(args) else ""
+        del args[i:i + 2]
+    only_new = "--if-unanswered" in args
+    args = [a for a in args if a != "--if-unanswered"]
     if len(args) < 2 or not args[1].strip():
-        raise SystemExit('usage: agentic answer Q "réponse"')
-    qid, answer = args[0], args[1].strip()
-    if qid not in queue:
-        raise SystemExit(f"agentic: {qid} not in QUEUE.md")
+        raise SystemExit('usage: agentic answer Q "réponse" [--source board] [--if-unanswered]')
+    with QueueLock(root, say=lambda m: None):
+        return answer_locked(root, cfg, args[0], args[1].strip(), source, only_new)
+
+
+def answer_locked(root, cfg, qid, answer, source, only_new):
     tasks_dir = core.tasks_path(root, cfg)
     qpath = os.path.join(tasks_dir, "QUEUE.md")
+    tasks, queue = core.load_tasks(tasks_dir), core.parse_queue(qpath)  # read again, under the lock
+    if qid not in queue:
+        raise SystemExit(f"agentic: {qid} not in QUEUE.md")
+    if only_new and queue[qid]["answer"]:
+        raise SystemExit(f"agentic: {qid} already answered: {queue[qid]['answer']}")
     text = read(qpath)
     m = re.search(rf"^## {re.escape(qid)} · .*$", text, re.M)
     nxt = re.search(r"^## ", text[m.end():], re.M)
     end = m.end() + nxt.start() if nxt else len(text)
     block = text[m.end():end]
-    line = f"- réponse : {answer} ({now()})"
+    line = f"- réponse : {answer} ({now()}{' · ' + source if source else ''})"
     if re.search(r"^- réponse :.*$", block, re.M):
         block = re.sub(r"^- réponse :.*$", line, block, count=1, flags=re.M)
     else:

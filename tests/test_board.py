@@ -189,6 +189,98 @@ class Board(RunnerTest):
         self.assertEqual(self.get("/../config/hubs/pro.txt")[0], 404)
         self.assertEqual(self.get("/%2e%2e/cache")[0], 404)
 
+    # ---- answering from the dashboard -----------------------------------------------------
+
+    def post(self, path, body, token=True, origin=None, host=None):
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["X-Agentic-Token"] = self.srv.token if token is True else token
+        if origin:
+            headers["Origin"] = origin
+        if host:
+            headers["Host"] = host
+        req = urllib.request.Request(self.base + path, data=json.dumps(body).encode("utf-8"),
+                                     headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.status, json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read().decode("utf-8") or "{}")
+
+    def asked(self):
+        """Two tasks blocked by the runner, each on its own question; the hub knows the clone."""
+        self.run_once("--level", "2")
+        agentic_board.write_hub("pro", [{"url": self.remote, "local": self.root}])
+        self.start()
+        return sorted(q for q in agentic.parse_queue(os.path.join(self.root, "tasks", "QUEUE.md")))
+
+    def test_only_this_servers_dashboard_may_write(self):
+        qid = self.asked()[0]
+        self.assertEqual(json.loads(self.get("/api/session")[1])["token"], self.srv.token)
+        body = {"question": qid, "answer": "Sombre"}
+        self.assertEqual(self.post("/api/projects/proj/answer", body, token=False)[0], 403)
+        self.assertEqual(self.post("/api/projects/proj/answer", body, token="guess")[0], 403)
+        self.assertEqual(self.post("/api/projects/proj/answer", body, origin="https://evil.example")[0], 403)
+        self.assertEqual(self.post("/api/projects/proj/answer", body, host="evil.example")[0], 403)
+        self.assertNotIn("réponse : Sombre", self.read("tasks/QUEUE.md"))
+
+    def test_an_answer_is_recorded_committed_and_published_as_decide_does(self):
+        qid = self.asked()[0]
+        line = json.loads(self.get("/api/projects")[1])[0]
+        self.assertEqual((line["answerable"], line["answer_blocked"]), (True, ""))
+        code, out = self.post("/api/projects/proj/answer", {"question": qid, "answer": "Refusé : trop sombre"})
+        self.assertEqual(code, 200, out)
+        self.assertTrue(out["answered"])
+        self.assertEqual(git(self.root, "log", "-1", "--format=%s", "main"), f"Answer {qid} (board)")
+        self.assertEqual(out["committed"], git(self.root, "rev-parse", "--short=7", "main"))
+        self.assertRegex(self.read("tasks/QUEUE.md"), r"réponse : Refusé : trop sombre \(.+ · board\)")
+        self.assertEqual(git(self.root, "status", "--porcelain"), "")  # the checkout moved forward
+        self.assertEqual(self.post("/api/projects/proj/answer", {"question": qid, "answer": "x"})[1]["error"],
+                         "already_answered")
+        self.assertEqual(self.post("/api/projects/proj/answer", {"question": qid + "9", "answer": "x"})[0], 404)
+        self.assertEqual(self.post("/api/projects/proj/answer", {"question": qid, "answer": "  "})[0], 422)
+        state = json.loads(self.published())
+        self.assertTrue(next(q for q in state["queue"] if q["id"] == qid)["answered"])
+        tid = re.search(r"TASK-\d+", agentic.parse_queue(os.path.join(self.root, "tasks", "QUEUE.md"))[qid]["unblocks"]).group(0)
+        self.assertEqual(self.run_once("--level", "2")[tid]["status"], "merged", self.out)  # the runner takes it up
+
+    def test_the_branch_moves_even_when_the_checkout_is_elsewhere(self):
+        qid = self.asked()[0]
+        git(self.root, "checkout", "-q", "-b", "work")
+        code, out = self.post("/api/projects/proj/answer", {"question": qid, "answer": "Sombre"})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(git(self.root, "log", "-1", "--format=%s", "main"), f"Answer {qid} (board)")
+        self.assertNotEqual(git(self.root, "log", "-1", "--format=%s", "work"), f"Answer {qid} (board)")
+
+    def test_a_checkout_with_uncommitted_queue_changes_is_left_alone(self):
+        qid = self.asked()[0]
+        with open(os.path.join(self.root, "tasks", "QUEUE.md"), "a", encoding="utf-8") as f:
+            f.write("\n")
+        code, out = self.post("/api/projects/proj/answer", {"question": qid, "answer": "Sombre"})
+        self.assertEqual((code, out["error"]), (409, "dirty_checkout"))
+
+    def test_a_human_criterion_validated_on_the_board_is_ticked(self):
+        self.task("003", human=True)
+        with open(os.path.join(self.root, "tasks", "QUEUE.md"), "a", encoding="utf-8") as f:
+            f.write("\n## V9 · TASK-003, AC2 : la page plaît ?\n- débloque : TASK-003\n"
+                    "- posée : 2026-01-01 10:00, par pm\n- réponse :\n")
+        self.commit("Ask V9")
+        agentic_board.write_hub("pro", [{"url": self.remote, "local": self.root}])
+        self.start()
+        code, out = self.post("/api/projects/proj/answer", {"question": "V9", "answer": "Validé", "validated": True})
+        self.assertEqual((code, out["ticked"]), (200, "TASK-003-AC2"), out)
+        self.assertRegex(self.read("tasks/TASK-003-x.md"), r"- \[x\] AC2")
+
+    def test_a_project_without_a_clone_here_is_read_only(self):
+        self.run_once("--level", "2")
+        agentic_board.write_hub("pro", [{"url": self.remote, "local": ""}])
+        self.start()
+        line = json.loads(self.get("/api/projects")[1])[0]
+        self.assertFalse(line["answerable"])
+        self.assertIn("clone local", line["answer_blocked"])
+        code, out = self.post("/api/projects/proj/answer", {"question": "D1", "answer": "x"})
+        self.assertEqual((code, out["error"]), (409, "not_answerable"))
+
 
 if __name__ == "__main__":
     import unittest

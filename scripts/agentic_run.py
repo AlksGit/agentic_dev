@@ -36,7 +36,7 @@ WORKTREES = ".claude/worktrees"
 CONTROL = "_integration"
 RESULT_RE = re.compile(r"^\s*AGENTIC-RESULT:\s*(delivered|blocked|failed)\b[ \t]*\|?(.*)$", re.M)
 YES_RE = re.compile(r"^\s*(1\b|valid|oui|ok\b|yes|go\b|merge|relanc|continu|publi)", re.I)
-DATE_RE = re.compile(r"\s*\(\d{4}-\d\d-\d\d \d\d:\d\d\)\s*$")
+DATE_RE = re.compile(r"\s*\(\d{4}-\d\d-\d\d \d\d:\d\d(?: · [\w-]+)?\)\s*$")  # the date, and where it was answered
 ACTIVE = ("running", "resume", "deliver", "merging", "waiting", "asking")
 
 USAGE = """usage: agentic run [options]
