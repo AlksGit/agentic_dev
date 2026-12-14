@@ -4,6 +4,14 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.10.1
+- Le hook de fin de session ne meurt plus en silence sur une vérification longue : il a
+  25 minutes (sur les 30 que Claude Code lui laisse). Au-delà, ou si une autre vérification
+  tient le verrou, il demande à la session de lancer `agentic verify` elle-même, sans rien
+  inscrire dans la tâche. Avant, Claude Code tuait le hook et la session finissait sans
+  vérification.
+- Le réglage `generated_paths`, lu par rien, disparaît du modèle de configuration.
+
 ## 0.10.0
 Répondre depuis le tableau de bord. `agentic board` accepte une réponse à une question de la
 file (`POST /api/projects/<id>/answer`), comme `/agentic:decide` : réponse écrite, tâches

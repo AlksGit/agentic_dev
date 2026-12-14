@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 import sys
 import tempfile
 import unittest
@@ -270,6 +271,29 @@ class StopHook(Repo):
         r = self.run_hook()
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertIn("verification fails", r.stderr)
+
+    def test_out_of_time_asks_the_session_to_verify_instead_of_dying(self):
+        self.start_branch()
+        open(os.path.join(self.root, "done.flag"), "w").close()
+        self.run_cli("verify", "TASK-001")
+        self.run_cli("state", "TASK-001", "review")
+        os.remove(os.path.join(self.root, "done.flag"))  # the code changed: the hook must verify again
+        common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=self.root,
+                                capture_output=True, text=True).stdout.strip()
+        lock = os.path.join(common, "agentic", "verify.lock")
+        os.makedirs(os.path.dirname(lock), exist_ok=True)
+        with open(lock, "w") as f:  # another verification, alive (this test's process), holds the lock
+            f.write(f"{os.getpid()} {time.time()}")
+        before = open(self.task_path(), encoding="utf-8").read()
+        os.environ["AGENTIC_STOP_BUDGET"] = "3"
+        try:
+            r = self.run_hook()
+        finally:
+            del os.environ["AGENTIC_STOP_BUDGET"]
+            os.remove(lock)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("did not finish", r.stderr)
+        self.assertEqual(open(self.task_path(), encoding="utf-8").read(), before)  # nothing recorded
 
     def test_passes_review_when_green(self):
         self.start_branch()

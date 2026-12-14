@@ -182,14 +182,14 @@ def background(options=None):
     return options
 
 
-def run_shell(cmd, root):
+def run_shell(cmd, root, timeout=CMD_TIMEOUT):
     try:
         out = subprocess.run(cmd, cwd=root, shell=True, capture_output=True, text=True, env=child_env(root),
-                             encoding="utf-8", errors="replace", timeout=CMD_TIMEOUT, **background())
+                             encoding="utf-8", errors="replace", timeout=timeout, **background())
         lines = (out.stdout + out.stderr).strip().splitlines()
         return out.returncode, lines
     except subprocess.TimeoutExpired:
-        return 124, [f"timeout after {CMD_TIMEOUT} s"]
+        return 124, [f"timeout after {int(timeout)} s"]
 
 
 def fingerprint(root, cfg):
@@ -414,10 +414,10 @@ class CheckLock:
 
     name, what, max_age = "verify.lock", "verification", None
 
-    def __init__(self, root, wait=2.0, say=print):
+    def __init__(self, root, wait=2.0, say=print, until=None):
         code, common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
         self.path = os.path.join(common, "agentic", self.name) if code == 0 else ""
-        self.wait, self.say = wait, say
+        self.wait, self.say, self.until = wait, say, until  # until: give up (TimeoutError) at that time
 
     def holder(self):
         try:
@@ -450,6 +450,8 @@ class CheckLock:
                     except OSError:
                         pass
                     continue
+                if self.until and time.time() >= self.until:
+                    raise TimeoutError(f"another {self.what} of this project runs (pid {pid})")
                 if not told:
                     self.say(f"waiting: another {self.what} of this project runs (pid {pid})")
                     told = True
@@ -469,7 +471,13 @@ class QueueLock(CheckLock):
     name, what, max_age = "queue.lock", "answer", 60
 
 
-def cmd_verify(root, cfg, tasks, queue, args):
+OUT_OF_TIME = 3  # cmd_verify's code when its deadline passed: not a verdict on the code
+
+
+def cmd_verify(root, cfg, tasks, queue, args, deadline=None):
+    """deadline (a time.time()): the Stop hook's budget. Past it, nothing is recorded and the
+    code is OUT_OF_TIME, so that the session runs the verification itself."""
+    import time
     task_id = args[0] if args else task_for_branch(tasks, current_branch(root))
     if not task_id:
         raise SystemExit("usage: agentic verify TASK-n (or run it on the task's branch)")
@@ -482,16 +490,25 @@ def cmd_verify(root, cfg, tasks, queue, args):
         if ac["method"] in ("auto", "mesure"):
             steps.append((ac["id"], ac, command_of(ac)))
     results, ok = [], True
-    with (CheckLock(root) if cfg.get("exclusive_checks", True) else _nothing()):
-        for label, ac, cmd in steps:
-            if not cmd:
-                results.append((label, ac, cmd, None, ["no command in backticks"]))
-                ok = ok and not (ac and ac["method"] == "auto")
-                continue
-            code, lines = run_shell(cmd, root)
-            results.append((label, ac, cmd, code, lines))
-            if code != 0 and (ac is None or ac["method"] == "auto"):
-                ok = False
+    try:
+        with (CheckLock(root, until=deadline) if cfg.get("exclusive_checks", True) else _nothing()):
+            for label, ac, cmd in steps:
+                if not cmd:
+                    results.append((label, ac, cmd, None, ["no command in backticks"]))
+                    ok = ok and not (ac and ac["method"] == "auto")
+                    continue
+                left = deadline - time.time() if deadline else CMD_TIMEOUT
+                if left < 5:
+                    raise TimeoutError(f"time up before {label}")
+                code, lines = run_shell(cmd, root, min(CMD_TIMEOUT, left))
+                if code == 124 and deadline and time.time() >= deadline - 1:
+                    raise TimeoutError(f"time up during {label}")
+                results.append((label, ac, cmd, code, lines))
+                if code != 0 and (ac is None or ac["method"] == "auto"):
+                    ok = False
+    except TimeoutError as e:
+        print(f"{task_id}: verification not finished ({e}): nothing recorded")
+        return OUT_OF_TIME
     text = read(task.path)
     _, sha = git(root, "rev-parse", "--short", "HEAD")
     block = [f"### Vérification · agentic verify · {now()} · {sha or 'sans commit'}"]
