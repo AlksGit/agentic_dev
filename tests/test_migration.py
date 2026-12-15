@@ -68,7 +68,7 @@ class Migration(unittest.TestCase):
         self.write(".claude/worktrees/other/CLAUDE.md", "another project\n")
         self.write("vendor/lib/.git", "gitdir: x\n")
         self.write("vendor/lib/CLAUDE.md", "another repository\n")
-        note = os.path.join(self.root, "..", os.path.basename(self.root) + "-note.md")
+        note = os.path.abspath(self.root) + "-note.md"  # beside the root: still there once it is removed
         with open(note, "w") as f:
             f.write("play first\n")
         self.addCleanup(os.remove, note)
