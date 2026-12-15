@@ -270,6 +270,15 @@ class Board(RunnerTest):
         self.assertEqual(git(self.root, "log", "-1", "--format=%s", "main"), f"Answer {qid} (board)")
         self.assertNotEqual(git(self.root, "log", "-1", "--format=%s", "work"), f"Answer {qid} (board)")
 
+    def test_not_yet_leaves_the_question_open_without_a_commit(self):
+        qid = self.asked()[0]
+        before, head = self.read("tasks/QUEUE.md"), git(self.root, "rev-parse", "main")
+        code, out = self.post("/api/projects/proj/answer", {"question": qid, "answer": "Pas encore"})
+        self.assertEqual((code, out["error"]), (409, "left_open"), out)
+        self.assertIn("reste ouverte", out["message"])
+        self.assertEqual((self.read("tasks/QUEUE.md"), git(self.root, "rev-parse", "main")), (before, head))
+        self.assertEqual(self.post("/api/projects/proj/answer", {"question": qid, "answer": "Sombre"})[0], 200)
+
     def test_a_checkout_with_uncommitted_queue_changes_is_left_alone(self):
         qid = self.asked()[0]
         with open(os.path.join(self.root, "tasks", "QUEUE.md"), "a", encoding="utf-8") as f:

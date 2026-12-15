@@ -260,6 +260,31 @@ class Answer(WithTasks):
     def test_unknown_question(self):
         self.assertEqual(self.cli("answer", "D9", "x")[0], 1)
 
+    def test_not_yet_leaves_the_question_open_and_the_task_blocked(self):
+        path = os.path.join(self.root, "tasks", "QUEUE.md")
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("\n## D2 · Séance sur le banc : prêt ?\n- débloque : TASK-004\n- options :\n"
+                    "  1. Prêt\n  2. Pas encore : la question reste ouverte\n- réponse :\n")
+        self.task("004", "blocked", blocked="D2")
+        queue, task = self.read("tasks/QUEUE.md"), self.read("tasks/TASK-004-x.md")
+        for text in ("Pas encore : la question reste ouverte", "pas encore", "Plus tard."):
+            code, out = self.cli("answer", "D2", text, "--source", "board", "--if-unanswered")
+            self.assertEqual(code, 0, out)
+            self.assertIn("D2: left open", out)
+            self.assertNotIn("unblocked", out)
+            self.assertEqual(self.read("tasks/QUEUE.md"), queue)
+            self.assertEqual(self.read("tasks/TASK-004-x.md"), task)
+        _, out = self.cli("answer", "D2", "Prêt")  # the same question takes the real answer later
+        self.assertIn("unblocked: TASK-004", out)
+
+    def test_only_a_bare_not_yet_or_such_an_option_defers(self):
+        options = ["Prêt", "Pas encore : la question reste ouverte", "Plus tard : dans la version 2"]
+        for text in ("Pas encore", "plus tard", "Pas maintenant !", options[1], options[1] + " (recommandé)"):
+            self.assertTrue(agentic.is_not_yet(text, options), text)
+        # a refusal in the user's words, or an option that decides to postpone, is an answer
+        for text in ("Pas encore assez lisible, agrandis le titre", options[2], "Prêt", ""):
+            self.assertFalse(agentic.is_not_yet(text, options), text)
+
 
 class Export(WithTasks):
     def test_contract(self):

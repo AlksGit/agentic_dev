@@ -47,6 +47,8 @@ def answer(root, qid, text, validated=None):
         raise Refused(404, "unknown_question", f"{qid} n'est pas dans la file de ce projet.")
     if queue[qid]["answer"]:
         raise Refused(409, "already_answered", f"{qid} a déjà une réponse : {queue[qid]['answer']}")
+    if core.is_not_yet(text, queue[qid]["options"]):  # an error status: the dashboard shows the choices again
+        raise Refused(409, "left_open", f"C'est noté : {qid} reste ouverte, réponds-y quand tu seras prêt.")
     tick = None
     if validated and qid.startswith("V") and "runner" not in queue[qid]["asked"]:
         m = re.match(r"\s*(TASK-\d+)\s*,\s*(AC\d+)\b", queue[qid]["question"])

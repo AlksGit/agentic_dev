@@ -124,7 +124,8 @@ Un projet silencieux depuis longtemps est grisé, pas caché.
     `/api/projects/<id>/state`.
   - **Échecs** : `{"error": <code>, "message": <texte français à afficher>}`. 400
     `bad_request` ; 403 `forbidden` (jeton, origine ou hôte refusés) ; 404 `unknown_project`,
-    `unknown_question` ; 409 `already_answered` (relire l'état), `not_answerable`,
+    `unknown_question` ; 409 `already_answered` (relire l'état), `left_open`
+    (« Pas encore » : rien n'est enregistré, la question attend toujours), `not_answerable`,
     `dirty_checkout` (le dossier sur la branche d'intégration a des modifications non
     commitées dans les tâches), `conflict` (la branche a bougé : réessayer),
     `no_integration_branch` ; 422 `empty_answer` ; 500 pour le reste.

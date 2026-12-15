@@ -53,7 +53,8 @@ Never answer for the user.
 
 ## 3. Record
 
-For each answer other than "Plus tard":
+For each answer other than "Plus tard" or "Pas encore" (they leave the entry open, its tasks
+blocked; `agentic answer` records nothing for them):
 1. `agentic answer <Q> "<the answer, in the user's words or the option text>"`. It writes
    the answer, copies it into each blocked task's Contexte, and frees the tasks it unblocks.
 2. `V` question (a human criterion, titled `TASK-<n>, AC<k> : …`): when the user validated,

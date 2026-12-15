@@ -622,6 +622,9 @@ def answer_locked(root, cfg, qid, answer, source, only_new):
         raise SystemExit(f"agentic: {qid} not in QUEUE.md")
     if only_new and queue[qid]["answer"]:
         raise SystemExit(f"agentic: {qid} already answered: {queue[qid]['answer']}")
+    if core.is_not_yet(answer, queue[qid]["options"]):  # recorded, it would free the tasks
+        print(f"{qid}: left open, nothing recorded ({answer})")
+        return 0
     text = read(qpath)
     m = re.search(rf"^## {re.escape(qid)} · .*$", text, re.M)
     nxt = re.search(r"^## ", text[m.end():], re.M)
