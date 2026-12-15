@@ -152,6 +152,18 @@ def parse_queue(path):
     return entries
 
 
+def is_not_yet(answer, options=()):
+    """True when the answer only says "ask me later": the question then stays open. Either the
+    bare words, or an option of the question that starts with "Pas encore". Free text that goes
+    on ("Pas encore assez lisible") is a real answer, and so is an option "Plus tard : ..."."""
+    def plain(s):
+        return re.sub(r"\s*\(recommandé[^)]*\)\s*$", "", s.strip(), flags=re.I).strip(" .!").lower()
+    text = plain(answer)
+    if text in ("pas encore", "pas maintenant", "plus tard"):
+        return True
+    return bool(re.match(r"pas (encore|maintenant)\b", text)) and text in [plain(o) for o in options]
+
+
 def git_toplevel(cwd=None):
     try:
         out = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=cwd, capture_output=True,

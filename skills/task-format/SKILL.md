@@ -130,6 +130,8 @@ review accepted; Livré filled (commits, evidence, deviations).
 - A question blocks only the tasks that list it in `blocked_on`.
 - Only sessions on the main checkout write here. A session in a worktree returns its question
   instead; the runner writes it.
+- "Pas encore", alone or as an option that starts so, is no answer: the entry stays open and
+  its tasks blocked. By hand, leave `réponse :` empty.
 - An answered entry stays, with `réponse :` filled; the answer is copied into each task it
   unblocks, and into the decisions log when it is a design choice.
 

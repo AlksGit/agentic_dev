@@ -4,6 +4,10 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.10.4
+- Répondre « Pas encore » (ou « Plus tard ») à une question la laisse ouverte, et la tâche
+  attend toujours. Avant, la question se fermait et le runner démarrait la tâche.
+
 ## 0.10.3
 - `agentic board` n'affiche plus de trace d'erreur quand le navigateur coupe une connexion
   (page rechargée ou fermée pendant la réponse) ; les vraies erreurs restent affichées.
