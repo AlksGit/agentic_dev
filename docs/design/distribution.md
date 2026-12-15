@@ -36,16 +36,18 @@ Chaque nouveau clone du projet refait l'étape 2 une fois : la doc confirme que
 
 ### Projet qui a déjà son propre système d'agents
 
-`/agentic:migrate` (**construit**), sur une branche dédiée. Rien n'est supprimé sans ton accord, et tout passe
-par des commits (donc récupérable).
+`/agentic:migrate` (**construit**), sur une branche dédiée. Rien n'est écrit dans le projet avant ton accord sur le tableau des règles,
+rien n'est supprimé sans ton accord. En mode direct, tout passe par des commits ; en mode
+`features`, rien n'est commité : les fichiers modifiés sont d'abord copiés (D-043).
 
 1. **Inventaire** : `.claude/commands/agents/*`, `settings*.json`, backlog, journal de
    décisions, retours de revue, journaux de leçons des spécialistes.
-2. **Classement** de chaque règle ou leçon, présenté sous forme de tableau :
+2. **Classement** de chaque ligne des anciens fichiers, vérifié par `agentic migration check`, puis
+   par un agent neuf, et présenté sous forme de tableau :
 
 | Catégorie | Devient |
 |---|---|
-| déjà couvert par le plugin | supprimé |
+| déjà couvert par le plugin, citation à l'appui | supprimé |
 | propre au projet (nom de carte, chemin, choix fait) | `CLAUDE.md` hôte ou skill du projet (`.claude/skills/`) |
 | générique, absent du plugin | proposé comme leçon à remonter (section 4) |
 | contradictoire avec le plugin | question dans la file : on garde laquelle ? |

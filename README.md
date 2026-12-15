@@ -26,7 +26,7 @@ claude plugin install agentic@agentic --scope project
 ```
 
 puis, dans `claude` : `/agentic:init` pour un projet sans système d'agents, ou
-`/agentic:migrate` pour remplacer un système existant (à venir).
+`/agentic:migrate` pour remplacer un système existant.
 
 Chaque nouveau clone du projet refait `claude plugin install` une fois.
 

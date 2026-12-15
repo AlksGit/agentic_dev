@@ -6,10 +6,16 @@ disable-model-invocation: true
 
 # Migrate
 
-Talk to the user in French, short. Everything happens on a branch `chore/migrate-agentic`,
-in commits: nothing is lost, everything can be undone. Nothing is deleted without the user's
-go. Files outside this repository (a shared repository, a workspace folder, Claude's memory)
-are read, never changed from here.
+Talk to the user in French, short. Nothing is written in the project before the user has
+accepted the rule table (end of step 2), nothing is deleted without their go.
+- Direct workflow: everything happens on a branch `chore/migrate-agentic`, in commits: what git
+  tracks can be undone. Files git ignores cannot: never change one without saying so.
+- Features workflow: nothing is committed, so git undoes nothing. Say it to the user, and copy
+  every file you are about to change to `.agentic-migration/avant/` first, same relative path.
+- Files outside this repository (a shared repository, a workspace folder, Claude's memory) are
+  read, never changed from here.
+- A migration moves rules and tasks. It never touches hardware, never runs a project script
+  that flashes, deploys or sends, never works on a task.
 
 ## 0. Before anything
 
@@ -59,25 +65,76 @@ credentials) over this repository, its parent workspace folder and the shared re
   `review`, `status`, `help`): they shadow or confuse the plugin's roles.
 Show the inventory as a table: file, what it is, versioned or not, size.
 
-## 2. Classify every rule
+Then `agentic migration start --source <file>`, one `--source` per file outside the usual places
+(memory notes, a parent `CLAUDE.md`, a shared repository's prompts, any log holding rules). It
+writes `.agentic-migration/sources.txt` (git ignores the folder) and counts the lines to place.
 
-Read every prompt, CLAUDE.md, memory note and log. Cut it into rules (one behaviour each)
-and classify each one:
+## 2. Place every line
 
-| Catégorie | Devient |
-|---|---|
-| déjà couvert par le socle agentic | rien : citer la skill ou le hook qui le couvre |
-| savoir de domaine couvert par une skill de domaine (`${CLAUDE_PLUGIN_ROOT}/skills/*`, description « Domain knowledge ») | rien, la skill est activée dans `domain_skills` ; citer la skill |
-| réglage agentic (un seul agent à la fois, fusion sans demander, budget) | la valeur dans `.claude/agentic.json` : `runner_parallel`, `autonomy_level`, `runner_budget` |
-| propre au projet (une pièce, un chemin, un outil, un choix fait, une règle de commit) | une ligne du `CLAUDE.md` hôte, ou une skill du projet dans `.claude/skills/` pour un savoir-faire |
-| interdit qu'on peut vérifier (un nom de produit à ne jamais écrire dans un autre, un fichier à ne pas toucher) | une vérification qui échoue : un hook de pre-commit ou une étape du check, en plus de `private_names` (qui ne protège que les leçons) |
-| générique, absent d'agentic | une leçon à remonter, plus tard, par `/agentic:lesson` |
-| contraire à agentic | une question `D` : on garde laquelle ? |
+A summary loses rules without anyone seeing it, so the table is checked by a script: every line
+of every source gets a destination, with its file and line. Read each source whole, yourself,
+from the file towards the table; a long specialist prompt like the others, part by part.
+
+Write `.agentic-migration/rules.jsonl`, one JSON object per line, one behaviour per row
+(`agentic migration -h` gives the fields and an example):
+
+| category | When | `to` and `proof` |
+|---|---|---|
+| `couvert` | the plugin's roles or hooks already do it | the plugin's file, and its exact words |
+| `skill` | a domain skill (`${CLAUDE_PLUGIN_ROOT}/skills/*`, « Domain knowledge ») does it, and the project enables it | the skill's file, and its exact words |
+| `reglage` | one agent at a time, merging without asking, a budget | the key in `.claude/agentic.json` |
+| `projet` | a part, a path, a tool, a choice made, a commit rule | the host `CLAUDE.md`, a doc, or a project skill in `.claude/skills/`, and the words written there |
+| `controle` | a ban a machine can check (a name, a file never to touch) | the hook, permission or check step, and its words |
+| `question` | contrary to agentic, or an open question of the old system | a `D` entry of the queue |
+| `tache` | work left to do | a task |
+| `lecon` | generic, absent from agentic | sent later by `/agentic:lesson` |
+| `perime` | no longer true, or about another project | `why`; the user confirms |
+| `sans-regle` | an introduction, an example, finished work with nothing left | nothing |
+
+What went wrong before, and is now a rule:
+- **Covered means the same behaviour.** Open the file and quote the sentence. It says less (a
+  test « when possible » against a test at every task), or only forbids a part: split the row,
+  the rest is `projet`, `controle` or `question`.
+- A skill you do not enable covers nothing. Before writing off a specialist's prompt as another
+  tool's, look for what holds whatever the tool (a check after each operation, a clearance) and
+  keep that for the tool this project uses.
+- Guards: find what protected the released branch, the agent files, `.gitignore`, who chooses
+  the next task, when branches are pushed (another machine may depend on it). Each is its own row.
+- A domain skill you enable brings its « Refus automatique » list, which refuses reviews. Read it,
+  with its references, against this project's code and scripts. Each conflict is a `question`:
+  change the project, or leave the skill out.
+- Two old files that contradict each other (one role forbids a push, another demands it): a
+  `question` quoting both lines. Never pick one, never call the other `perime`.
+- A `question` about a guard leaves nothing open meanwhile: the stricter old rule is also a
+  `projet` or `controle` row, marked « en attendant D<n> », and goes when the user answers.
+- A procedure is kept with its steps, not only its data (how to tell two devices apart, not
+  only their serial numbers).
+- Open questions, things to test, documents to provide (a questions file, notes): each one still
+  open is a `question` or a `tache`. Check against the code and log whether it still is.
+- Finished tasks are read too: « Reste », « Plus tard », « non validé », « à mesurer » in one of them is
+  a `tache`, unless a later one did it: then `sans-regle`, and say which in `why`.
+- What the old files say may be false by now: compare with the code before keeping it.
+- A check you propose is run once first: one already red on today's code is reported, not added.
+
+Then, in this order:
+1. `agentic migration check` until it reports no problem. Never widen a row or use `sans-regle`
+   to silence it: that is the loss it looks for.
+2. An independent check: one fresh `general-purpose` subagent, read only, told neither your doubts
+   nor your conclusions. Give it the project, `.agentic-migration/`, `${CLAUDE_PLUGIN_ROOT}` and
+   this brief: start from the sources, not from the table; find each rule that is lost, reduced,
+   wrongly `couvert` or `skill`, wrongly `perime` or `sans-regle`; look for conflicts between the
+   enabled skills and the project's code; verify the factual claims; report each finding with its
+   file and line, and what was not checked.
+3. Verify each finding in the files, correct the rows, run `agentic migration check` again. More
+   than five findings were right: a second fresh subagent, once.
+4. Show the user, in French: how many rows per category, then in full what is abandoned
+   (`perime`), the questions with your recommendation, the settings, the new checks, the work
+   found in finished tasks; what the independent check found and what you changed; the path of
+   `.agentic-migration/rules.md` for the rest. Say what nobody checked.
+5. **Stop.** Ask for their go on the table. Nothing is installed before it.
 
 Hooks of the old system: about the old agents (they go with them) or useful on their own (a
-check, a fetch of assigned issues): those stay. Show the table to the user, grouped by
-category, with the source of each rule. One AskUserQuestion round on what you are unsure
-of. Never drop a rule silently: every line of every prompt and note ends in one row.
+check, a fetch of assigned issues): those stay.
 
 ## 3. Install
 
@@ -105,13 +162,18 @@ of. Never drop a rule silently: every line of every prompt and note ends in one 
 For each open item of the old backlog that belongs to this repository (by its component
 field; an ambiguous one: ask), one task file in the agentic format (load
 `agentic:task-format`):
-- ids: old ids already of the form `TASK-NNN` in this repository keep their number; any
-  other scheme gets `agentic next-id`. Keep a table old id → new id; the old id goes in the
+- ids: old ids already of the form `TASK-NNN` in this repository keep their number. The highest
+  number ever used (open, finished or cancelled items, and `git branch -a`) goes to setup as
+  `--last-task-number <n>`: a new task must never take the number of an old one, whose
+  branches and commits still bear it. Any other scheme gets `agentic next-id`. Keep a table old id → new id; the old id goes in the
   first line of `## Contexte` (`Ancien id : ABC-012.`), so links survive;
 - links: a dependency on an item of this repository becomes `depends_on` through the table;
-  on another repository, a `Liée :` line;
-- states mapped by meaning, not by name: done stays out (or goes to `done/` if the user wants
-  the history); "in progress" with a branch that still exists becomes `in-progress`, its
+  on another repository, a `Liée :` line; on a finished item, nothing: say in Contexte that it
+  is done;
+- finished and cancelled items are not converted: the old backlog file is moved as it is
+  (`git mv`) to `<tasks_dir>/done/ancien-backlog.md`, with its reasons and measurements, and the
+  links to it are updated;
+- states mapped by meaning, not by name: "in progress" with a branch that still exists becomes `in-progress`, its
   branch renamed `feat/task-NNN-<slug>` (`git branch -m`) so the tools find it, `owner` the
   user's `git config user.name`. A branch checked out in another worktree cannot be taken by
   the runner: the user removes that worktree first, or the task stays `ready` with a note;
@@ -119,6 +181,8 @@ field; an ambiguous one: ask), one task file in the agentic format (load
   `kind: sans-code`, criteria `humain` or `mesure`;
 - criteria rewritten as checkable criteria; an item too vague stays `backlog` without
   criteria, and the PM frames it later. Do not invent criteria to make an item `ready`.
+Each `tache` row becomes a task, or a criterion of an open one; each `question` row a `D` entry of
+`QUEUE.md`. Write the id in the row's `to`.
 Then `agentic check` until it passes, and `agentic index`.
 
 ## 5. Design documents
@@ -126,12 +190,18 @@ Then `agentic check` until it passes, and `agentic index`.
 When they live in this repository: move them under `design_dir`, keep their text, and set the
 front matter of `task-format`: status mapped by meaning (draft → `brouillon`, agreed →
 `validé`, as-built → `tel que construit`), `verified_against` and `verified_on` kept if they
-exist, else empty, never invented. A document whose status is unclear: `brouillon`, and say so.
+exist, never invented. As-built without the commit it was checked against, or a status that is
+unclear: `brouillon`, say so, and checking it against the code is a task.
 
 ## 6. Retire the old system
 
-Only after the user's go, item by item: `git rm` the old agent prompts and files whose every
-rule landed somewhere, and in the same commit the hook and permission entries of
+First `agentic migration check --landed`: each rule is found in the file that now holds it, each
+setting, task and question exists. Red: nothing is removed. Recommend keeping the old files for
+the first tasks done with agentic, and say which of their commands have names close to the
+plugin's.
+
+Then only after the user's go, item by item: `git rm` the old agent prompts and files whose every
+rule landed, and in the same commit the hook and permission entries of
 `.claude/settings.json` that call them. Anything with a rule still unplaced stays. Untracked
 copies, `settings.local.json` entries, memory notes and files outside this repository are
 listed for the user, who removes them; never from here.
@@ -155,7 +225,8 @@ integration branch changes only by merge request and agent files are never versi
 
 ## 7. Report, then merge
 
-Commit each step separately. Report in a table: kept in the `CLAUDE.md`, domain skills
+Commit each step separately. Report in a table, with the last line of `agentic migration check
+--landed`: kept in the `CLAUDE.md`, domain skills
 activated, settings set, checks added for forbidden names, moved to a project skill, covered
 by agentic, lessons to send, questions in the queue, tasks converted (the old → new id
 table, how many `sans-code`, `backlog` and in progress), design documents moved, files

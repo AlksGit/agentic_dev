@@ -167,6 +167,11 @@ class NextId(Base):
         self.p.add("007", state="done", sub="done")
         self.assertEqual(self.p.run("next-id")[1].strip(), "TASK-008")
 
+    def test_numbers_of_an_older_system_are_never_reused(self):
+        task = agentic.parse_task(self.p.add("007"))
+        self.assertEqual(agentic.next_id([task], 45), "TASK-046")
+        self.assertEqual(agentic.next_id([task], 3), "TASK-008")
+
 
 class Index(Base):
     def test_index_groups_and_waits(self):

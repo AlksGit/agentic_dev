@@ -8,6 +8,7 @@
                 [--private-names "Client,Product"] [--ci github|gitlab|none] [--ci-stack python|stm32|zephyr|nrf|generic] [--ci-tags "docker"] [--dry-run] [--marketplace|--no-marketplace]
                 [--workflow direct|features] [--forge gitlab|github] [--forge-remote NAME]
                 [--feature-branch "feature/{issue}-{slug}"] [--template DIR]
+                [--last-task-number N]   (numbers an older system used: new tasks start after N)
 
 --workflow features: the integration branch changes only by merge request, one per feature;
 the agentic files (.claude/, CLAUDE.md, tasks, queue) stay out of git, and each feature's
@@ -101,7 +102,7 @@ OPTIONS = {"--integration": ("integration_branch", str), "--tasks-dir": ("tasks_
            "--private-names": ("private_names", as_names), "--level": ("autonomy_level", int),
            "--workflow": ("workflow", str), "--forge": ("forge", str), "--forge-remote": ("forge_remote", str),
            "--feature-branch": ("feature_branch", str), "--template": ("conformity_template", str),
-           "--ci-tags": ("ci_tags", as_names)}
+           "--ci-tags": ("ci_tags", as_names), "--last-task-number": ("last_task_number", int)}
 LOCAL = ".claude/agentic"  # where the features workflow keeps tasks and decisions, git-ignored
 
 

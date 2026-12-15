@@ -3,6 +3,19 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-043 · Une migration prouve qu'elle ne perd rien — acceptée
+- **Contexte** : première répétition de migrate sur la copie d'un vrai projet. Le classement,
+  soigné en apparence, résumait un prompt de 900 lignes en trois lignes, disait « couvert » des
+  règles qui ne l'étaient qu'en partie, et laissait sans destination les questions ouvertes et
+  les restes des tâches finies. La consigne « ne jamais perdre une règle » n'a pas suffi. La
+  répétition a aussi montré que rien ne protégeait `main` en mode direct.
+- **Alternatives** : renforcer la consigne ; convertir par script ; faire relire par l'utilisateur.
+- **Justification** : un script ne sait pas classer, mais il sait compter : chaque ligne d'une
+  source a une destination, chaque « couvert » cite des mots qui existent dans le plugin, et après
+  l'installation chaque destination contient ce qui était promis. Le sens (une citation vraie mais
+  à côté) reste à un agent neuf, puis à l'utilisateur. `main` hors intégration passe en « demander ».
+- **Réversibilité** : haute.
+
 ## D-042 · On répond aussi depuis le tableau de bord — acceptée
 - **Contexte** : `/agentic:decide` demande d'ouvrir Claude dans le projet ; le tableau de bord
   montre déjà les questions de tous les projets d'un hub.

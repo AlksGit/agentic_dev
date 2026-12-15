@@ -4,6 +4,18 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.11.0
+- `/agentic:migrate` ne peut plus perdre une règle en silence : chaque ligne de l'ancien système
+  reçoit une destination, `agentic migration check` le vérifie (« déjà couvert » doit citer la
+  phrase d'agentic), un agent neuf recontrôle, puis il s'arrête pour ton accord. Les questions
+  ouvertes et les restes des tâches finies sont repris ; les anciens numéros ne resservent pas.
+  Deux anciennes règles qui se contredisent deviennent une question, et la plus stricte
+  s'applique jusqu'à ta réponse.
+- Mode direct avec une branche d'intégration autre que `main` : tout commit, merge ou push sur
+  `main` demande maintenant ton accord. Avant, il passait sans question.
+- Le garde-fou git suit un changement de branche dans la même ligne
+  (`git checkout main && git merge …`).
+
 ## 0.10.4
 - Répondre « Pas encore » (ou « Plus tard ») à une question la laisse ouverte, et la tâche
   attend toujours. Avant, la question se fermait et le runner démarrait la tâche.

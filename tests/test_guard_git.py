@@ -126,7 +126,38 @@ class Allow(unittest.TestCase):
         self.assertEqual(decide("git merge --abort", branch="dev"), g.ALLOW)
 
 
+class Release(unittest.TestCase):
+    """Direct workflow with an integration branch of its own: main is the released code."""
+
+    def decide(self, command, branch="dev"):
+        return g.evaluate(command, branch, INTEG, release=("main", "master"))[0]
+
+    def test_anything_landing_on_main_asks(self):
+        for command in ("git commit -m x", "git merge --no-ff dev", "git push", "git push origin HEAD"):
+            self.assertEqual(self.decide(command, "main"), g.ASK, command)
+        for command in ("git push origin main", "git push origin dev:main", "git push origin HEAD:refs/heads/master"):
+            self.assertEqual(self.decide(command), g.ASK, command)
+
+    def test_the_rest_is_not_slowed_down(self):
+        for command in ("git commit -m x", "git push origin feat/task-1-x", "git merge dev"):
+            self.assertEqual(self.decide(command, "feat/task-1-x"), g.ALLOW, command)
+        self.assertEqual(self.decide("git merge --abort", "main"), g.ALLOW)
+
+    def test_a_branch_switch_earlier_in_the_line_counts(self):
+        for command in ("git checkout main && git merge --no-ff dev", "git switch main; git commit -m x",
+                        "git checkout dev && git merge feat/task-1-x", "git checkout -q main && git push"):
+            self.assertEqual(self.decide(command, "feat/task-1-x"), g.ASK, command)
+        self.assertEqual(self.decide("git checkout -b feat/task-2-y && git commit -m x", "main"), g.ALLOW)
+        # a file name is not a branch: the guard keeps the branch it knows
+        self.assertEqual(self.decide("git checkout notes.md && git merge feat/x", "dev"), g.ASK)
+
+
 class Config(unittest.TestCase):
+    def test_main_is_a_release_branch_only_when_it_is_not_the_integration_branch(self):
+        self.assertEqual(g.release_branches(("dev",), ()), ("main", "master"))
+        self.assertEqual(g.release_branches(("main",), ()), ())
+        self.assertEqual(g.release_branches(("feature/1-x",), ("dev", "main", "master")), ())
+
     def test_default_when_no_config(self):
         self.assertEqual(g.integration_branches(os.path.join(ROOT, "no-such-dir")), g.DEFAULT_INTEGRATION)
 
@@ -176,6 +207,15 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         out = json.loads(r.stdout)["hookSpecificOutput"]
         self.assertEqual(out["permissionDecision"], "ask")
+
+    def test_main_asks_in_a_project_that_integrates_elsewhere(self):
+        with open(os.path.join(self.project, ".claude", "agentic.json"), "w") as f:
+            f.write('{"integration_branch": "dev"}')
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty",
+                        "-m", "x"], cwd=self.project, check=True)
+        for command in ("git push origin main", "git merge dev"):  # the checkout is on main
+            r = self.run_hook(command)
+            self.assertEqual((r.returncode, "main" in r.stdout and '"ask"' in r.stdout), (0, True), command)
 
     def test_bad_payload_is_reported_not_blocking(self):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "hooks", "guard_git.py")],
