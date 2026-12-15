@@ -22,6 +22,7 @@ Usage:
   agentic lesson check|send FILE ...    a generic lesson for the plugin's repository (anonymity checked)
   agentic issue show N                  the answer the runner drafted for issue N
   agentic setup [options]               install the agentic files in a project (see --help)
+  agentic migration start|check         prove that a migration loses no rule (agentic migration -h)
   agentic run [options]                 run ready tasks headless, one claude -p each (see --help)
   agentic install-cli                   put the agentic command on this machine's PATH, once
 Python standard library only.
@@ -309,9 +310,11 @@ def find_cycles(tasks):
     return cycles
 
 
-def next_id(tasks):
+def next_id(tasks, last_used=0):
+    """last_used: the highest number an older system used (`last_task_number`): its finished
+    tasks have no file here, but their branches, commits and documents still name them."""
     nums = [int(t.id.split("-")[1]) for t in tasks if ID_RE.match(t.id)]
-    return f"TASK-{(max(nums) + 1 if nums else 1):03d}"
+    return f"TASK-{max([int(last_used or 0), *nums]) + 1:03d}"
 
 
 def unblocks_of(entry):
@@ -364,6 +367,9 @@ def main(argv):
     if argv[0] == "install-cli":
         import agentic_install
         return agentic_install.main(argv[1:])
+    if argv[0] == "migration":  # before the project has an agentic.json
+        import agentic_migration
+        return agentic_migration.main(root, argv[1:])
     if argv[0] == "board":  # the user's hubs, not one project
         import agentic_board
         return agentic_board.main(argv[1:])
@@ -400,7 +406,7 @@ def main(argv):
         import agentic_feature
         return agentic_feature.cmd_feature(root, cfg, tasks, queue, argv[1:])
     if cmd == "next-id":
-        print(next_id(tasks))
+        print(next_id(tasks, cfg.get("last_task_number")))
         return 0
     if cmd == "index":
         os.makedirs(tasks_dir, exist_ok=True)

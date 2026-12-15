@@ -69,10 +69,22 @@ def refspec_targets(args):
     return positional, targets
 
 
-def check_git(args, branch, integration, protected=(), push_free=False):
+def switched_to(args, known):
+    """The branches HEAD may be on after `git <args>`, given those it may be on before."""
+    if not args or args[0] not in ("checkout", "switch") or "--" in args:
+        return known
+    for flag in ("-b", "-B", "-c", "-C", "--create", "--orphan"):
+        if flag in args[:-1]:
+            return (args[args.index(flag) + 1],)
+    names = [a for a in args[1:] if not a.startswith("-")]
+    return known + (names[0],) if len(names) == 1 else known  # a name, or a file: keep both
+
+
+def check_git(args, branch, integration, protected=(), push_free=False, release=()):
     """Return (decision, reason) for one git invocation (args after 'git').
     integration: branches a merge into asks the user first (and a push too, unless push_free).
-    protected: branches that change only by merge request, on the forge (features workflow)."""
+    protected: branches that change only by merge request, on the forge (features workflow).
+    release: main, when the project integrates elsewhere (direct workflow): anything landing there asks."""
     i = 0
     while i < len(args) and args[i].startswith("-"):
         opt = args[i]
@@ -135,6 +147,8 @@ def check_git(args, branch, integration, protected=(), push_free=False):
             return DENY, "Force-push, mirror and remote deletion are blocked."
         if any(t in protected for t in targets) or (not targets and on_protected):
             return DENY, f"Push to {', '.join(protected)} is refused: they change only by merge request."
+        if any(t in release for t in targets) or (not targets and branch in release):
+            return ASK, f"Push to {'/'.join(release)}, the released code, needs the user's explicit go."
         if push_free and "--all" not in long_:
             return ALLOW, ""
         if "--all" in long_ or any(t in integration for t in targets) or (not targets and on_integration):
@@ -144,24 +158,30 @@ def check_git(args, branch, integration, protected=(), push_free=False):
         return DENY, by_request
     if sub == "merge" and on_integration and not long_ & {"--abort", "--continue", "--quit"}:
         return ASK, f"Merging into the integration branch ({branch}) needs the user's explicit go."
+    if branch in release and (sub == "commit" or (sub == "merge" and not long_ & {"--abort", "--continue", "--quit"})):
+        return ASK, (f"'{branch}' holds the released code, work lands on '{', '.join(integration)}': "
+                     f"a {sub} here needs the user's explicit go.")
     return ALLOW, ""
 
 
 FEATURE_MERGE = re.compile(r"\bagentic(?:\.cmd|\.py)?\b.*\bfeature\s+merge\b")
 
 
-def evaluate(command, branch, integration, protected=(), push_free=False):
+def evaluate(command, branch, integration, protected=(), push_free=False, release=()):
     """Strictest decision over every git invocation in a command line."""
     order = {ALLOW: 0, ASK: 1, DENY: 2}
     result = (ALLOW, "")
     if FEATURE_MERGE.search(command):
         result = (ASK, "Merging a feature's merge request into the integration branch needs the user's explicit go.")
+    branches = (branch,)
     for seg in tokenize(command):
         for k, tok in enumerate(seg):
             if is_git(tok):
-                decision = check_git(seg[k + 1:], branch, integration, protected, push_free)
-                if order[decision[0]] > order[result[0]]:
-                    result = decision
+                for b in branches:
+                    decision = check_git(seg[k + 1:], b, integration, protected, push_free, release)
+                    if order[decision[0]] > order[result[0]]:
+                        result = decision
+                branches = switched_to(seg[k + 1:], branches)  # `git checkout main && git merge x`
                 break
     return result
 
@@ -195,6 +215,13 @@ def branch_rules(project_dir, cwd):
     feature_branches = tuple(f["branch"] for f in features.values() if f.get("state") != "merged")
     protected = integ + tuple(b for b in ("main", "master") if b not in integ)
     return feature_branches, protected, True
+
+
+def release_branches(integration, protected):
+    """main and master in the direct workflow, when work is integrated on another branch."""
+    if protected or any(b in integration for b in DEFAULT_INTEGRATION):
+        return ()
+    return DEFAULT_INTEGRATION
 
 
 def toplevel(cwd):
@@ -241,7 +268,8 @@ def main():
     elif main_checkout and os.path.exists(os.path.join(main_checkout, ".claude", "agentic.json")):
         project = main_checkout  # a worktree of a project whose agentic files stay out of git
     integration, protected, push_free = branch_rules(project, cwd)
-    decision, reason = evaluate(command, current_branch(cwd), integration, protected, push_free)
+    decision, reason = evaluate(command, current_branch(cwd), integration, protected, push_free,
+                                release_branches(integration, protected))
     if decision == DENY:
         print(f"agentic guard_git: {reason}", file=sys.stderr)
         return 2
