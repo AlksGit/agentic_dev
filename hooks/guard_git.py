@@ -165,6 +165,7 @@ def check_git(args, branch, integration, protected=(), push_free=False, release=
 
 
 FEATURE_MERGE = re.compile(r"\bagentic(?:\.cmd|\.py)?\b.*\bfeature\s+merge\b")
+RESTORE = re.compile(r"\bagentic(?:\.cmd|\.py)?\b.*\bmigration\s+restore\b.*--yes\b")
 
 
 def evaluate(command, branch, integration, protected=(), push_free=False, release=()):
@@ -173,6 +174,8 @@ def evaluate(command, branch, integration, protected=(), push_free=False, releas
     result = (ALLOW, "")
     if FEATURE_MERGE.search(command):
         result = (ASK, "Merging a feature's merge request into the integration branch needs the user's explicit go.")
+    if RESTORE.search(command):
+        result = (ASK, "Undoing the migration puts every branch and file back, it needs the user's explicit go.")
     branches = (branch,)
     for seg in tokenize(command):
         for k, tok in enumerate(seg):
@@ -255,7 +258,7 @@ def current_branch(cwd):
 def main():
     payload = json.load(sys.stdin)
     command = (payload.get("tool_input") or {}).get("command") or ""
-    if "git" not in command and "feature" not in command:
+    if not any(word in command for word in ("git", "feature", "migration")):
         return 0
     cwd = payload.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR") or cwd

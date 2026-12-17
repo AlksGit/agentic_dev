@@ -36,6 +36,8 @@ class Migration(unittest.TestCase):
     def setUp(self):
         self.root = os.path.realpath(tempfile.mkdtemp())
         subprocess.run(["git", "init", "-q", self.root], check=True)
+        subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-q",
+                        "--allow-empty", "-m", "start"], cwd=self.root, check=True)
         self.write(".claude/commands/agents/dev.md", DEV)
         self.write("QUESTIONS.md", QUESTIONS)
         self.cwd = os.getcwd()

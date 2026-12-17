@@ -10,8 +10,12 @@ Talk to the user in French, short. Nothing is written in the project before the 
 accepted the rule table (end of step 2), nothing is deleted without their go.
 - Direct workflow: everything happens on a branch `chore/migrate-agentic`, in commits: what git
   tracks can be undone. Files git ignores cannot: never change one without saying so.
-- Features workflow: nothing is committed, so git undoes nothing. Say it to the user, and copy
-  every file you are about to change to `.agentic-migration/avant/` first, same relative path.
+- Features workflow: nothing is committed, so git undoes nothing: only the backup does.
+- `agentic migration start` takes the backup (branches, git's local settings, files git does not
+  track) and names what it does not copy: never change one of those. Never touch
+  `.agentic-migration/avant/` nor `refs/agentic/`.
+- The user wants to go back: `agentic migration restore` shows the plan, `--yes` applies it, only
+  with their go. Say what it leaves: what was pushed, issues created, a hub entry.
 - Files outside this repository (a shared repository, a workspace folder, Claude's memory) are
   read, never changed from here.
 - A migration moves rules and tasks. It never touches hardware, never runs a project script
@@ -130,7 +134,7 @@ Then, in this order:
 4. Show the user, in French: how many rows per category, then in full what is abandoned
    (`perime`), the questions with your recommendation, the settings, the new checks, the work
    found in finished tasks; what the independent check found and what you changed; the path of
-   `.agentic-migration/rules.md` for the rest. Say what nobody checked.
+   `.agentic-migration/rules.md` for the rest. Say what nobody checked, and that `agentic migration restore` undoes it all.
 5. **Stop.** Ask for their go on the table. Nothing is installed before it.
 
 Hooks of the old system: about the old agents (they go with them) or useful on their own (a

@@ -1,8 +1,10 @@
-"""agentic migration: prove that a migration loses no rule of the older agent system.
+"""agentic migration: prove that a migration loses no rule of the older agent system, and undo it.
 
   agentic migration start [--source PATH ...]   list the files to read in .agentic-migration/sources.txt
   agentic migration check                       every line of every source has a destination
   agentic migration check --landed              ... and every destination holds what was promised
+  agentic migration backup                      save what git would lose (`start` does it by itself)
+  agentic migration restore [--yes]             show the way back to the backup; --yes takes it
 
 The folder .agentic-migration/ is a working folder, kept out of git by .git/info/exclude. The
 session writes rules.jsonl there, one JSON object per line:
@@ -27,9 +29,10 @@ Categories:
 import json
 import os
 import re
-import subprocess
+import sys
 
 import agentic as core
+import agentic_backup as saved
 
 FOLDER = ".agentic-migration"
 PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -196,16 +199,7 @@ def render(rows, errors):
 
 def start(root, extra):
     folder = os.path.join(root, FOLDER)
-    os.makedirs(folder, exist_ok=True)
-    out = subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], cwd=root, capture_output=True, text=True)
-    if out.returncode:
-        raise SystemExit("agentic migration: not a git repository")
-    exclude = os.path.join(root, out.stdout.strip())
-    text = "\n".join(read_lines(exclude)) if os.path.exists(exclude) else ""
-    if f"{FOLDER}/" not in text.splitlines():
-        os.makedirs(os.path.dirname(exclude), exist_ok=True)
-        with open(exclude, "w", encoding="utf-8", newline="\n") as f:
-            f.write((text + "\n" if text else "") + f"{FOLDER}/\n")
+    saved.report(saved.ensure(root))
     listed = os.path.join(folder, "sources.txt")
     known = [s for s in read_lines(listed) if s.strip()] if os.path.exists(listed) else []
     for s in extra:
@@ -222,10 +216,19 @@ def start(root, extra):
 
 
 def main(root, args):
-    if not args or args[0] in ("-h", "--help") or args[0] not in ("start", "check"):
+    if not args or args[0] in ("-h", "--help") or args[0] not in ("start", "check", "backup", "restore"):
         print(__doc__.strip())
         return 0 if args and args[0] in ("-h", "--help") else 1
-    root = core.git_toplevel() or root
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # a file name never stops a way back
+    root = core.git_toplevel()
+    if not root:
+        raise SystemExit("agentic migration: not a git repository")
+    if args[0] == "backup":
+        saved.report(saved.backup(root))
+        return 0
+    if args[0] == "restore":
+        return saved.restore(root, "--yes" in args)
     if args[0] == "start":
         extra = [args[i + 1] for i, a in enumerate(args[:-1]) if a == "--source"]
         return start(root, extra)
