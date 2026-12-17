@@ -3,6 +3,19 @@
 Le plus récent en haut. Chaque entrée : contexte, alternatives, justification, réversibilité.
 Statut « proposée » tant que l'utilisateur n'a pas relu ce design.
 
+## D-044 · Une migration s'annule — proposée
+- **Contexte** : git n'annule que ce qui est commité. En mode `features`, rien ne l'est ; en mode
+  direct, il reste les branches renommées, les fichiers ignorés et les réglages locaux. La skill
+  demandait de copier les fichiers à la main avant de les changer : une consigne, sans preuve.
+- **Alternatives** : copier tout le dossier (lourd, duplique les secrets) ; un `git bundle` (ne
+  contient pas les fichiers hors git) ; `git stash -u` (touche au travail de l'utilisateur).
+- **Justification** : `start` sauvegarde de lui-même, donc pas de migration sans sauvegarde. Les
+  branches sont tenues par des références `refs/agentic/`, les fichiers hors git copiés et leur
+  empreinte vérifiée. Un secret ou un gros fichier est nommé, pas copié. Le retour met de côté tout
+  ce qui a changé avant d'agir, puis compare à nouveau. Le distant et les tickets restent : les
+  défaire toucherait les collègues.
+- **Réversibilité** : haute (un module et deux commandes).
+
 ## D-043 · Une migration prouve qu'elle ne perd rien — acceptée
 - **Contexte** : première répétition de migrate sur la copie d'un vrai projet. Le classement,
   soigné en apparence, résumait un prompt de 900 lignes en trois lignes, disait « couvert » des

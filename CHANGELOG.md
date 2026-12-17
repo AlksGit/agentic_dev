@@ -4,6 +4,13 @@ Une section par version de `plugin.json`, la plus récente en haut. Le hook de d
 montre à chaque projet les sections parues depuis sa dernière session : une ou deux phrases
 chacune, ce qui change pour l'utilisateur.
 
+## 0.12.0
+- Une migration s'annule : `agentic migration start` sauvegarde d'abord les branches, les réglages
+  locaux de git et les fichiers que git ne suit pas. `agentic migration restore` montre ce qui
+  reviendrait en arrière, `--yes` le fait après ton accord, puis vérifie que tout est comme avant.
+  Le travail fait depuis est gardé de côté, rien n'est effacé. Le dépôt distant et les tickets ne
+  sont pas touchés.
+
 ## 0.11.0
 - `/agentic:migrate` ne peut plus perdre une règle en silence : chaque ligne de l'ancien système
   reçoit une destination, `agentic migration check` le vérifie (« déjà couvert » doit citer la

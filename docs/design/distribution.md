@@ -38,7 +38,8 @@ Chaque nouveau clone du projet refait l'étape 2 une fois : la doc confirme que
 
 `/agentic:migrate` (**construit**), sur une branche dédiée. Rien n'est écrit dans le projet avant ton accord sur le tableau des règles,
 rien n'est supprimé sans ton accord. En mode direct, tout passe par des commits ; en mode
-`features`, rien n'est commité : les fichiers modifiés sont d'abord copiés (D-043).
+`features`, rien n'est commité. Dans les deux cas, une sauvegarde est prise au départ et
+`agentic migration restore` remet le projet comme avant (D-044).
 
 1. **Inventaire** : `.claude/commands/agents/*`, `settings*.json`, backlog, journal de
    décisions, retours de revue, journaux de leçons des spécialistes.
